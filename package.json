@@ -1,0 +1,51 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:raw": "node build.mjs --raw",
+    "lint": "biome lint .",
+    "typecheck": "tsc --noEmit -p jsconfig.json",
+    "test:helpers": "python -B tests/api/anki_helpers.py",
+    "test:all:v23": "npm run typecheck && npm run test:helpers && npm run test:all:v22 && node tests/e2e/v23.mjs",
+    "ci": "npm run lint:strict && npm run typecheck && npm run build:raw && npm run build && npm test && node tests/e2e/v23.mjs",
+    "test": "node --test tests/*.test.mjs tests/unit/*.test.mjs tests/api/*.test.mjs tests/security/*.test.mjs tests/perf/*.test.mjs",
+    "test:devices": "node tests/devices.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:ui": "node tests/devices.mjs && node tests/e2e.mjs && node tests/v18-e2e.mjs",
+    "test:v18": "node tests/v18-e2e.mjs",
+    "test:v181": "node --test tests/v181-*.test.mjs",
+    "test:restore": "node --test tests/v181-restore-merge.test.mjs tests/v181-restore-rollback.test.mjs tests/v181-restore-concurrency.test.mjs tests/v181-backup-integrity.test.mjs tests/v181-anki-snapshot.test.mjs tests/v181-health-restore.test.mjs",
+    "test:apkg": "python tests/v181-apkg-import.py",
+    "test:layout": "node tests/v181-layout.mjs",
+    "test:stress": "node --test tests/v181-stress.test.mjs tests/v18-stress.test.mjs",
+    "test:v182": "node --test tests/v182-*.test.mjs",
+    "test:apkg:v182": "python tests/v182-apkg-cross-import.py",
+    "test:layout:v182": "node tests/v182-layout.mjs",
+    "test:e2e:v182": "node tests/v182-weread-e2e.mjs",
+    "test:perf": "node tests/v182-perf.mjs",
+    "test:package": "node tests/v182-package.mjs ../report.tar.gz",
+    "test:deploy": "node tests/v182-deploy.mjs ../report.tar.gz tests/v182-deploy-report.json",
+    "test:all:v182": "npm run lint && npm run build && npm test && npm run test:v182 && npm run test:apkg:v182 && npm run test:layout:v182 && npm run test:e2e && npm run test:e2e:v182 && npm run test:perf && npm run test:package && npm run test:deploy",
+    "test:all": "npm run lint && npm run build && npm test && npm run test:v181 && npm run test:restore && npm run test:stress && npm run test:apkg && npm run test:layout && npm run test:package && npm run test:deploy && npm run test:ui",
+    "test:v184": "node --test tests/v184-regression.test.mjs && node tests/legacy/check183.mjs && node tests/legacy/probe2.mjs && node tests/legacy/consistency.mjs",
+    "test:browser:v184": "node tests/post-live.mjs && node tests/history-restore.mjs && node tests/year-plan.mjs && node tests/independent-zip.mjs && node tests/v18-e2e.mjs && node tests/v182-weread-e2e.mjs && node tests/devices.mjs && node tests/e2e.mjs && node tests/v181-layout.mjs && node tests/v182-layout.mjs && node tests/v182-perf.mjs",
+    "test:all:v184": "npm run lint && npm run build:raw && npm run build && npm test && npm run test:v184 && npm run test:browser:v184 && npm run test:apkg && npm run test:apkg:v182 && npm run test:package && npm run test:deploy",
+    "test:all:v20": "npm run lint:strict && npm run test:all:v184 && node tests/v19-ui.mjs && node tests/v191-review.mjs && node tests/v192-review.mjs && node tests/garmin-ui.mjs && node tests/v20-review.mjs && node tests/v20-extra.mjs",
+    "test:v21": "node --test tests/v21.test.mjs && node tests/v21-browser.mjs",
+    "test:all:v22": "npm run test:all:v21 && node tests/v22-browser.mjs",
+    "test:all:v21": "npm run test:all:v20 && node tests/v21-browser.mjs",
+    "lint:strict": "biome lint . --error-on-warnings"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "sql.js": "^1.13.0",
+    "ts-fsrs": "^5.2.1"
+  }
+}

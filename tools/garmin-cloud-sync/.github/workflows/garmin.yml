@@ -1,0 +1,40 @@
+name: Garmin daily health
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: garmin-health
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Garmin collector
+        run: python -m pip install 'garminconnect==0.3.19' 'requests==2.33.0' 'cryptography==50.0.2'
+      - name: Collect and verify private site update
+        env:
+          GARMIN_SESSION: ${{ secrets.GARMIN_SESSION }}
+          HEALTH_SITE_URL: ${{ secrets.HEALTH_SITE_URL }}
+          SITE_SERVICE_TOKEN: ${{ secrets.SITE_SERVICE_TOKEN }}
+          HEALTH_WRITER: ${{ secrets.HEALTH_WRITER }}
+        run: |
+          set -e
+          python run_health.py
+          echo "Site upload and readback verified"
+          for metric in '睡眠' '夜间 HRV' '短期训练负荷'; do
+            if grep -q -- "^- $metric .*此前有记录" "$GITHUB_STEP_SUMMARY"; then
+              echo "$metric comparison verified"
+            else
+              echo "::warning::$metric comparison unavailable"
+            fi
+          done

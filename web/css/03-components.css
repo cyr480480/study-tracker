@@ -1,0 +1,153 @@
+/* ============ 通用组件（Design System） ============ */
+.view{display:none;min-width:0}
+.view.on{display:block}
+
+
+.page-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:14px 20px;
+  margin-bottom:20px;flex-wrap:wrap;
+}
+.page-head>div:first-child{min-width:0;flex:1 1 280px}
+.page-head h1{font-size:23px;font-weight:700;letter-spacing:-.02em}
+.page-head .sub{color:var(--muted);font-size:13.5px;margin-top:4px;line-height:1.55}
+.head-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.head-actions select,.toolbar select,.anki-controls select,.plan-actions select{width:auto;max-width:100%}
+
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:18px 20px;
+  box-shadow:var(--shadow-xs);
+  min-width:0;
+}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;margin-bottom:14px;flex-wrap:wrap}
+.card-h h3{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.card-h .hint{font-size:12.5px;color:var(--muted)}
+.card-h-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* 按钮体系：克制、层次分明 */
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:7px 13px;border-radius:var(--r-sm);
+  background:var(--card);
+  border:1px solid var(--line-2);
+  color:var(--text);font-weight:500;font-size:13.5px;line-height:1.35;
+  transition:background var(--t-fast),border-color var(--t-fast),color var(--t-fast),box-shadow var(--t-fast),transform var(--t-fast);
+  white-space:nowrap;
+}
+.btn:hover{background:var(--soft-3);border-color:var(--line-2)}
+.btn:active{transform:translateY(.5px)}
+.btn:focus-visible,.icon-btn:focus-visible,.ctab:focus-visible,.lib-cat:focus-visible,
+.theme-opt:focus-visible,.mopt:focus-visible,.algo-chip:focus-visible,.nav a:focus-visible,.nav-parent:focus-visible,.side-toggle:focus-visible{
+  outline:none;
+  box-shadow:0 0 0 3px var(--java-ring),0 0 0 1px var(--primary);
+}
+.btn.primary{
+  background:var(--primary);
+  border-color:var(--primary);
+  color:var(--primary-ink);font-weight:600;
+  box-shadow:0 1px 2px var(--brand-shadow);
+}
+.btn.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn.blue{background:var(--java-soft);border-color:var(--java-line);color:var(--java-ink);font-weight:550}
+.btn.blue:hover{background:var(--java-soft-2);border-color:var(--primary)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text-2)}
+.btn.ghost:hover{background:var(--hover-2);color:var(--text)}
+.btn.danger{color:var(--bad-ink);border-color:var(--bad-line);background:var(--bad-soft);font-weight:600}
+.btn.danger:hover{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;pointer-events:none}
+
+.icon-btn{
+  width:30px;height:30px;display:inline-grid;place-items:center;border-radius:var(--r-sm);
+  background:transparent;border:1px solid transparent;color:var(--muted);font-size:14px;
+  transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast);
+}
+.icon-btn:hover{background:var(--hover-2);color:var(--text)}
+
+/* 表单控件（修复复选框被 100% 拉伸的旧缺陷） */
+input,textarea,select{
+  font:inherit;font-size:14px;color:var(--text);
+  background:var(--input-bg);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-sm);padding:8px 11px;width:100%;
+  outline:none;transition:border-color var(--t-fast),box-shadow var(--t-fast);
+}
+input[type="checkbox"],input[type="radio"]{
+  width:auto;min-width:0;padding:0;border-radius:4px;
+  accent-color:var(--primary);cursor:pointer;flex:none;
+}
+input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{
+  outline:2px solid var(--primary);outline-offset:2px;box-shadow:none;
+}
+input:focus,textarea:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--java-ring)}
+textarea{resize:vertical;min-height:76px;line-height:1.6}
+input::placeholder,textarea::placeholder{color:var(--placeholder)}
+select option{background:var(--select-bg);color:var(--text)}
+label.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+label.field b{color:var(--text);font-weight:600}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1;min-width:0}
+
+/* 标签与徽章 */
+.tag{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 8px;border-radius:6px;font-size:12px;font-weight:550;
+  background:var(--soft-3);color:var(--text-2);border:1px solid var(--line);
+  white-space:nowrap;line-height:1.45;
+}
+.tag.ok{background:var(--ok-soft);color:var(--ok-ink);border-color:var(--ok-line)}
+.tag.gold{background:var(--gold-soft);color:var(--gold-ink);border-color:var(--gold-line)}
+.tag.blue{background:var(--java-soft);color:var(--java-ink);border-color:var(--java-line)}
+.tag.bad{background:var(--bad-soft);color:var(--bad-ink);border-color:var(--bad-line)}
+
+.pill-bar{height:6px;border-radius:999px;background:var(--track);overflow:hidden}
+.pill-bar>i{display:block;height:100%;border-radius:999px;background:var(--primary);transition:width .35s ease}
+.pill-bar.gold>i{background:var(--brand)}
+
+.empty{
+  padding:28px 20px;text-align:center;color:var(--muted);
+  border:1px dashed var(--line-dash);border-radius:var(--r-md);
+  background:var(--soft-1);font-size:13.5px;line-height:1.8;
+}
+.empty .big{display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;opacity:.6;color:var(--dim)}
+.empty .big svg{width:26px;height:26px}
+.lib-ico svg{width:15px;height:15px}
+.chip-ico{width:13px;height:13px;vertical-align:-2px}
+.muted{color:var(--muted)}
+.dim{color:var(--dim)}
+.mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,monospace}
+.help{font-size:13px;color:var(--muted);line-height:1.65}
+
+/* ============ 统计卡片（去除 AI 角落光斑） ============ */
+.stat-grid,.sum-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.stat-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat{
+  position:relative;
+  background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 18px;box-shadow:var(--shadow-xs);min-width:0;
+  transition:border-color var(--t-fast);
+}
+a.stat:hover{border-color:var(--java-line)}
+.stat .k{font-size:12.5px;color:var(--muted);font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.stat .v{
+  font-size:27px;font-weight:750;letter-spacing:-.025em;margin-top:6px;line-height:1.1;
+  font-variant-numeric:tabular-nums;color:var(--text);
+}
+.stat .v small{font-size:13px;font-weight:500;color:var(--muted);margin-left:4px;letter-spacing:0}
+.stat .s{font-size:12.5px;color:var(--dim);margin-top:6px;line-height:1.45}
+.stat.gold{border-top:2px solid var(--brand)}
+.stat.green{border-top:2px solid var(--ok)}
+.stat.blue-top{border-top:2px solid var(--primary)}
+
+
+:is(#garminConfig,#ankiSyncDialog){margin:auto;width:min(440px,92vw);color:var(--text);max-height:90dvh;overflow:auto}
+:is(#garminConfig,#ankiSyncDialog)::backdrop{background:rgba(10,20,42,.5)}
+:is(#garminConfig,#ankiSyncDialog) p{margin:14px 0;line-height:1.65}
+:is(#garminConfig,#ankiSyncDialog) input{width:100%;margin-top:6px}
+:is(#garminConfig,#ankiSyncDialog) a{text-decoration:underline}
+:is(#garminConfig,#ankiSyncDialog):not([open]){display:none}
+

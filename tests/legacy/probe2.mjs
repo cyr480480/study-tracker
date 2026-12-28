@@ -1,0 +1,20 @@
+import {buildApkg} from '../../web/js/features/anki-package/builder.js';
+import initSqlJs from 'sql.js';
+import * as fflate from 'fflate';
+import assert from 'node:assert/strict';
+import {buildWereadMarkdown} from '../../web/js/core/weread-export.js';
+const SQL=await initSqlJs();
+const out=await buildApkg(Array.from({length:2001},(_,i)=>({id:'card-'+i,front:'front '+i,back:'back '+i})),{libraries:{SQL,fflate}});
+const db=new SQL.Database(fflate.unzipSync(out.bytes)['collection.anki2']);
+console.log('输入 2001，输出',out.count,'跳过',out.skipped,'数据库记录',db.exec('select count(*) from notes')[0].values[0][0]);
+import {writeMarkedNote} from '../../web/js/core/weread-export.js';
+const messages=[],toast=x=>messages.push(x);let written=0;
+const fh={getFile:async()=>({text:async()=>''}),createWritable:async()=>({write:async()=>{written++},close:async()=>{}})};
+
+assert.equal(db.exec('select count(*) from notes')[0].values[0][0],2001);
+assert.equal(out.skipped,0);
+db.close();
+const content=buildWereadMarkdown({id:'1',title:'模拟',notes:{bookmarks:[],reviews:[]}}).text;
+assert.ok(await writeMarkedNote(fh,content,false,toast));
+assert.equal(written,1);
+console.log('首次写入成功，写入次数',written);

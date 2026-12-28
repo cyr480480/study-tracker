@@ -1,0 +1,15 @@
+/dist/
+/node_modules/
+/tests/screenshots/
+**/*-report.json
+**/__pycache__/
+*.pyc
+.cache/
+.env
+.env.*
+*.log
+*.zip
+*.tar
+*.tar.gz
+*.apkg
+*.dpapi

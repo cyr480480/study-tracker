@@ -1,0 +1,23 @@
+[data-attachment]{display:block;max-width:100%;max-height:360px;cursor:zoom-in}
+.image-viewer{padding:0;border:0;background:var(--card)}
+.image-viewer::backdrop{background:rgb(0 0 0 / .8)}
+.image-viewer img{max-width:92vw;max-height:90vh;display:block}
+.cloze,.ts-link{font:inherit;color:var(--text);background:var(--card-2);border:1px solid var(--line-2);border-radius:6px;padding:4px 8px;min-height:36px;min-width:36px;max-width:100%;overflow-wrap:anywhere}
+.cloze[aria-expanded=false] .cloze-ans,.cloze[aria-expanded=true] .cloze-mask{display:none}
+.forecast{display:flex;align-items:end;gap:3px;height:90px;margin:12px 0}
+.forecast span{flex:1;min-width:0}
+
+#focusBar{position:fixed;bottom:clamp(85px,12vh,120px);right:10px;max-width:calc(100vw - 20px);display:flex;align-items:center;gap:6px;padding:8px;z-index:48}
+#focusBar a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch;color:inherit}
+#focusBar button{flex:none}
+.plan-grip{touch-action:none;cursor:grab}
+
+.diskForm,.diskForm label{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.diskForm .row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-block:8px}
+.diskForm input{min-width:0;max-width:100%}
+.diskForm .row span{flex:1;min-width:6em}
+#diskPick[hidden]{display:none}
+
+.settings-grid .row:has([data-bd]),.ms-detail .row,.ep-note .row,.diskForm .row{flex-wrap:wrap}
+.settings-grid .row:has([data-bd])>.btn,.ms-detail .row>.btn,.ep-note .row>.btn,.diskForm .row>.btn{flex:1 1 9rem;min-height:36px;white-space:normal;overflow-wrap:anywhere}
+.settings-grid .form-grid,.settings-grid .form-grid>*{min-width:0;max-width:100%}

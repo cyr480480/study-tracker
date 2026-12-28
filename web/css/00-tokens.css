@@ -1,0 +1,207 @@
+/* ============================================================
+ * 学习打卡 V19.0 · 全站设计规范与样式体系
+ * 原生 CSS · 语义化变量 · 深色/浅色双主题 · 容器查询响应式
+ * ============================================================ */
+:root{
+  color-scheme:dark;
+  --sidebar-w:232px;
+
+  /* 间距与圆角 */
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;
+  --r-sm:8px;--r-md:12px;--r-lg:14px;--r-xl:18px;
+  --radius:14px;
+  --t-fast:140ms cubic-bezier(.2,0,0,1);
+  --t-base:180ms cubic-bezier(.2,0,0,1);
+
+  /* 深色模式：沉稳护眼，高可读性 */
+  --bg:#0f1117;
+  --bg-2:#141720;
+  --card:#181b23;
+  --card-2:#1e222d;
+  --card-grad:#181b23;
+  --stat-grad:#181b23;
+  --sidebar-bg:#13161e;
+  --topbar-bg:rgba(15,17,23,.86);
+  --modal-bg:#181b23;
+  --toast-bg:#222634;
+  --input-bg:#12151d;
+  --select-bg:#181b23;
+  --chapters-bg:#13161e;
+
+  /* 线条 */
+  --line:#272c38;
+  --line-2:#343b4b;
+  --line-dash:#343b4b;
+  --line-soft:#202430;
+  --divider:#252a36;
+  --divider-fade:#2b303c;
+
+  /* 文字 */
+  --text:#e8ecf4;
+  --text-2:#cdd6e5;
+  --text-3:#b3bfd3;
+  --muted:#9da9bd;
+  --dim:#9ba9c1;
+  --faint:#5c677d;
+  --placeholder:#647087;
+
+  /* 交互叠加 */
+  --hover:rgba(255,255,255,.045);
+  --hover-2:rgba(255,255,255,.075);
+  --hover-3:rgba(255,255,255,.10);
+  --soft-1:rgba(255,255,255,.018);
+  --soft-2:rgba(255,255,255,.032);
+  --soft-3:rgba(255,255,255,.048);
+  --soft-4:rgba(255,255,255,.06);
+  --soft-6:rgba(255,255,255,.075);
+  --soft-7:rgba(255,255,255,.09);
+  --track:#262b38;
+  --scroll:#374054;
+  --mask:rgba(5,7,12,.72);
+  --chk-border:#4b556b;
+  --chk-ring:rgba(112,155,255,.22);
+
+  /* 主色与语义色（蓝色主识别 + 金黄色品牌徽标） */
+  --primary:#3b6fe8;
+  --primary-hover:#4c7ef0;
+  --primary-ink:#ffffff;
+  --brand:#f5a623;
+  --brand-grad:linear-gradient(145deg,#fbc35a,#e89614);
+  --brand-grad-btn:#3b6fe8;
+  --brand-ink:#1c1202;
+  --brand-glow:rgba(245,166,35,.22);
+  --brand-shadow:rgba(59,111,232,.24);
+
+  --java:#709bff;
+  --java-ink:#9fc0ff;
+  --java-ink-2:#b6d0ff;
+  --java-ink-3:#8db3ff;
+  --java-soft:rgba(112,155,255,.16);
+  --java-soft-2:rgba(112,155,255,.13);
+  --java-soft-3:rgba(112,155,255,.11);
+  --java-soft-4:rgba(112,155,255,.06);
+  --java-ring:rgba(112,155,255,.26);
+  --java-line:rgba(112,155,255,.36);
+
+  --ok:#10b981;
+  --ok-ink:#5eead4;
+  --ok-ink-2:#6ee7b7;
+  --ok-soft:rgba(16,185,129,.13);
+  --ok-soft-2:rgba(16,185,129,.10);
+  --ok-line:rgba(16,185,129,.32);
+  --ok-glow:rgba(16,185,129,.38);
+
+  --bad:#ef4444;
+  --bad-ink:#fca5a5;
+  --bad-ink-2:#fecaca;
+  --bad-soft:rgba(239,68,68,.12);
+  --bad-line:rgba(239,68,68,.35);
+
+  --gold-soft:rgba(245,166,35,.13);
+  --gold-ink:#fcd37a;
+  --gold-line:rgba(245,166,35,.32);
+
+  --heat-empty:#1f2430;
+  --heat-empty-line:#282e3d;
+  --swatch-ring:rgba(255,255,255,.16);
+
+  --shadow-xs:0 1px 2px rgba(0,0,0,.22);
+  --shadow-sm:0 2px 8px rgba(0,0,0,.28);
+  --shadow:0 18px 44px rgba(0,0,0,.48);
+}
+
+/* ---------- 浅色模式：纸面清晰、低饱和克制 ---------- */
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f6f8fb;
+  --bg-2:#eef2f7;
+  --card:#ffffff;
+  --card-2:#f8fafc;
+  --card-grad:#ffffff;
+  --stat-grad:#ffffff;
+  --sidebar-bg:#ffffff;
+  --topbar-bg:rgba(246,248,251,.88);
+  --modal-bg:#ffffff;
+  --toast-bg:#172033;
+  --input-bg:#ffffff;
+  --select-bg:#ffffff;
+  --chapters-bg:#f9fafc;
+
+  --line:#e5eaf1;
+  --line-2:#d5dde8;
+  --line-dash:#cbd5e1;
+  --line-soft:#edf1f7;
+  --divider:#ebf0f6;
+  --divider-fade:#e2e8f0;
+
+  --text:#172033;
+  --text-2:#334155;
+  --text-3:#475569;
+  --muted:#506178;
+  --dim:#56667c;
+  --faint:#94a3b8;
+  --placeholder:#9aa7b8;
+
+  --hover:rgba(23,32,51,.04);
+  --hover-2:rgba(23,32,51,.065);
+  --hover-3:rgba(23,32,51,.09);
+  --soft-1:#fafbfd;
+  --soft-2:#f4f7fb;
+  --soft-3:#eef2f7;
+  --soft-4:#e9eef5;
+  --soft-6:#eef2f7;
+  --soft-7:#e5ebf4;
+  --track:#e6ecf4;
+  --scroll:#c7d1df;
+  --mask:rgba(15,23,42,.38);
+  --chk-border:#b6c3d4;
+  --chk-ring:rgba(53,106,230,.18);
+
+  --primary:#356ae6;
+  --primary-hover:#2959cc;
+  --primary-ink:#ffffff;
+  --brand:#f5a623;
+  --brand-grad:linear-gradient(145deg,#fbc35a,#e89614);
+  --brand-grad-btn:#356ae6;
+  --brand-ink:#241702;
+  --brand-glow:rgba(245,166,35,.20);
+  --brand-shadow:rgba(53,106,230,.18);
+
+  --java:#356ae6;
+  --java-ink:#2554c7;
+  --java-ink-2:#2c5cd1;
+  --java-ink-3:#356ae6;
+  --java-soft:rgba(53,106,230,.10);
+  --java-soft-2:rgba(53,106,230,.09);
+  --java-soft-3:rgba(53,106,230,.08);
+  --java-soft-4:rgba(53,106,230,.05);
+  --java-ring:rgba(53,106,230,.18);
+  --java-line:rgba(53,106,230,.28);
+
+  --ok:#10b981;
+  --ok-ink:#047857;
+  --ok-ink-2:#059669;
+  --ok-soft:rgba(16,185,129,.10);
+  --ok-soft-2:rgba(16,185,129,.08);
+  --ok-line:rgba(16,185,129,.28);
+  --ok-glow:rgba(16,185,129,.30);
+
+  --bad:#dc2626;
+  --bad-ink:#b91c1c;
+  --bad-ink-2:#dc2626;
+  --bad-soft:rgba(220,38,38,.07);
+  --bad-line:rgba(220,38,38,.26);
+
+  --gold-soft:rgba(245,166,35,.12);
+  --gold-ink:#9a5e00;
+  --gold-line:rgba(245,166,35,.30);
+
+  --heat-empty:#ebeff5;
+  --heat-empty-line:#e2e8f0;
+  --swatch-ring:rgba(23,32,51,.14);
+
+  --shadow-xs:0 1px 2px rgba(15,23,42,.04);
+  --shadow-sm:0 2px 8px rgba(15,23,42,.06);
+  --shadow:0 16px 40px rgba(15,23,42,.12);
+}
+

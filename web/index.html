@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-account="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>学习打卡 · 个人学习工作台</title>
+<meta name="theme-color" content="#0F1117">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="description" content="记录每天的学习进度：课程、章节、课时逐节打卡，算法刷题、错题 FSRS 复习、学习计划与数据备份。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23f5a623'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' font-family='sans-serif' font-weight='700' fill='%23231602'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
+<script>
+try {
+  const root=document.documentElement, key='study-tracker/last-account';
+  const last=localStorage.getItem(key), current=root.dataset.account;
+  if(current){
+    if(last&&last!==current)navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_SHELL_CACHE'});
+    localStorage.setItem(key,current);
+  }else if(last&&location.protocol!=='file:'){
+    root.dataset.account=last;
+    root.dataset.offline='true';
+  }
+}catch{/* 隐私模式 */}
+/* 提前应用主题 / 侧栏状态，避免刷新时闪动与布局偏移 */
+(function () {
+  try {
+    var t = localStorage.getItem('study-tracker/theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+    var mc = document.querySelector('meta[name="theme-color"]');
+    if (mc) mc.setAttribute('content', t === 'light' ? '#F6F8FB' : '#0F1117');
+    var side = JSON.parse(localStorage.getItem('study-tracker/sidebar') || '{}');
+    if (side.c) document.documentElement.classList.add('side-collapsed');
+    if (side.w && !side.c) document.documentElement.style.setProperty('--sidebar-w', Math.max(200, Math.min(320, Number(side.w))) + 'px');
+  } catch (_e) { /* 忽略 */ }
+})();
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar" aria-label="主导航">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">学</div>
+    <div class="brand-txt">
+      <strong>学习打卡</strong>
+      <small>学习工作台</small>
+    </div>
+    <button type="button" class="side-toggle" data-act="side-toggle" title="收起 / 展开侧边栏" aria-label="收起或展开侧边栏">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+
+  <nav class="nav" id="nav" aria-label="页面导航">
+    <a href="#/today" data-nav="today" title="今日学习">
+      <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15.5 2 2 4-4"/></svg></span>
+      <span class="nav-long">今日学习</span><span class="nav-short">今日</span>
+    </a>
+    <div class="nav-sec" data-nav-sec="learn">
+      <button type="button" class="nav-sec-toggle" data-act="nav-sec-toggle" aria-expanded="true"><span>学习管理</span><i class="nav-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></i></button>
+      <div class="nav-sec-body">
+        <a href="#/plan" data-nav="plan" title="学习计划">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+          <span class="nav-long">学习计划</span><span class="nav-short">计划</span>
+        </a>
+        <a href="#/courses" data-nav="courses" title="课程库">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <span class="nav-long">课程库</span><span class="nav-short">课程</span>
+        </a>
+        <div class="nav-group" id="examNav">
+          <button type="button" class="nav-parent" data-act="exam-nav-toggle" aria-expanded="true" aria-controls="examSub" title="考研">
+            <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v6c3.5 3 8.5 3 12 0v-6"/><path d="M22 9v7"/></svg></span>
+            <span class="nav-long">考研</span><span class="nav-short">考研</span>
+            <span class="nav-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          </button>
+          <div class="nav-sub" id="examSub"></div>
+        </div>
+      </div>
+    </div>
+    <div class="nav-sec" data-nav-sec="practice">
+      <button type="button" class="nav-sec-toggle" data-act="nav-sec-toggle" aria-expanded="true"><span>练习与复习</span><i class="nav-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></i></button>
+      <div class="nav-sec-body">
+        <a href="#/algo" data-nav="algo" title="算法刷题">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11l-1 8.5L19.5 10H13V2z"/></svg></span>
+          <span class="nav-long">算法刷题</span><span class="nav-short">算法</span>
+        </a>
+        <a href="#/mistakes" data-nav="mistakes" title="错题中心">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+          <span class="nav-long">错题中心</span><span class="nav-short">错题</span>
+        </a>
+        <a href="#/anki" data-nav="anki" title="Anki 学习">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="15" height="14" rx="2.5"/><path d="M7 3h12a2 2 0 0 1 2 2v11M7 11h7M7 15h4"/></svg></span>
+          <span class="nav-long">Anki 学习</span><span class="nav-short">Anki</span>
+        </a>
+      </div>
+    </div>
+    <div class="nav-sec" data-nav-sec="reading">
+      <button type="button" class="nav-sec-toggle" data-act="nav-sec-toggle" aria-expanded="true"><span>阅读与知识</span><i class="nav-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></i></button>
+      <div class="nav-sec-body">
+        <a href="#/weread" data-nav="weread" title="微信读书" aria-label="微信读书">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C8.5 3.5 5 3.5 2 4.5v14.5c3-1 6.5-1 10 1.5 3.5-2.5 7-2.5 10-1.5V4.5c-3-1-6.5-1-10 1.5v14.5"/></svg></span>
+          <span class="nav-long">微信读书</span><span class="nav-short">读书</span>
+        </a>
+        <a href="#/library" data-nav="library" title="资源库">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg></span>
+          <span class="nav-long">资源库</span><span class="nav-short">资源</span>
+        </a>
+        <a href="#/obsidian" data-nav="obsidian" title="Obsidian 同步">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l4 6-9 12L3 9z"/><path d="M3 9h18"/><path d="m7 3 5 18 5-18"/></svg></span>
+          <span class="nav-long">Obsidian 同步</span><span class="nav-short">Obsidian</span>
+        </a>
+      </div>
+    </div>
+    <div class="nav-sec" data-nav-sec="data">
+      <button type="button" class="nav-sec-toggle" data-act="nav-sec-toggle" aria-expanded="true"><span>数据与分析</span><i class="nav-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></i></button>
+      <div class="nav-sec-body">
+        <a href="#/records" data-nav="records" title="学习记录">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v3M12 9v9M17 12v6"/></svg></span>
+          <span class="nav-long">学习记录</span><span class="nav-short">记录</span>
+        </a>
+        <a href="#/analytics" data-nav="analytics" title="学习分析">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></span>
+          <span class="nav-long">学习分析</span><span class="nav-short">分析</span>
+        </a>
+        <a href="#/health" data-nav="health" title="健康">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
+          <span class="nav-long">健康</span><span class="nav-short">健康</span>
+        </a>
+        <a href="#/annual" data-nav="annual" title="年度报告">
+          <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>
+          <span class="nav-long">年度报告</span><span class="nav-short">年报</span>
+        </a>
+      </div>
+    </div>
+    <div class="nav-sec nav-sec-sys" data-nav-sec="sys">
+      <a href="#/settings" data-nav="settings" title="设置与数据">
+        <span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></span>
+        <span class="nav-long">设置与数据</span><span class="nav-short">设置</span>
+      </a>
+    </div>
+  </nav>
+
+  <div class="side-bottom">
+    <div class="side-card" id="sideSummary"></div>
+    <button type="button" class="btn backup-btn" data-act="export-json" title="把所有数据下载成 JSON 备份文件">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span>
+      <span class="bk-text">备份数据</span>
+    </button>
+    <div class="backup-time" id="backupTime">还没有备份过</div>
+  </div>
+
+  <div class="sidebar-resizer" id="sideResizer" title="拖动调整侧边栏宽度，双击恢复默认"></div>
+</aside>
+
+<main class="main" id="main">
+  <header id="cloudPanel" class="topbar" data-status="pending" data-sync-kind="syncing">
+    <div class="cloud-line">
+      <div class="topbar-left">
+        <span class="topbar-crumb" id="topPageTitle">今日学习</span>
+        <span class="topbar-date" id="topDate"></span>
+      </div>
+      <div class="topbar-right">
+        <span id="cloudLabel" role="status">正在连接云端</span>
+        <button type="button" class="btn sm top-search-btn" id="siteSearch" title="全站搜索 Ctrl + K" aria-label="全站搜索">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>搜索</span>
+          <kbd id="searchShortcut">Ctrl+K</kbd>
+        </button>
+        <button type="button" class="btn sm" id="draftStatus" hidden></button>
+        <a class="btn sm blue" href="#/settings" id="importHint" hidden>迁移旧记录</a>
+        <button id="syncNow" class="btn sm ghost" type="button" title="立即与云端同步">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M21 21v-5h-5"/></svg>
+          <span class="sync-btn-txt">立即同步</span>
+        </button>
+        <button id="topThemeToggle" class="icon-btn top-theme-btn" type="button" data-act="toggle-theme" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题"></button>
+      </div>
+    </div>
+    <div id="migrationNotice" role="status" class="help" hidden></div>
+    <div id="cloudChoices" hidden>
+      <b>两台设备修改了相同内容，已暂停同步</b>
+      <p>不同记录会自动合并。请为下方冲突选择优先版本，两份原始记录都保存在本机。</p>
+      <div id="cloudDiff"></div>
+      <div class="cloud-actions">
+        <button class="btn sm primary" type="button" id="useFields">应用逐项选择</button>
+        <button class="btn sm blue" type="button" id="useLocal">冲突处用本机</button>
+        <button class="btn sm ghost" type="button" id="useRemote">冲突处用云端</button>
+        <button class="btn sm ghost" type="button" id="saveBoth">下载两份备份</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace-shell">
+    <section class="view" id="view-today"></section>
+    <section class="view" id="view-courses"></section>
+    <section class="view" id="view-exam"></section>
+    <section class="view" id="view-algo"></section>
+    <section class="view" id="view-records"></section>
+    <section class="view" id="view-anki"></section>
+    <section class="view" id="view-health"></section>
+    <section class="view" id="view-library"></section>
+    <section class="view" id="view-weread"></section>
+    <section class="view" id="view-obsidian"></section>
+    <section class="view" id="view-plan"></section>
+    <section class="view" id="view-mistakes"></section>
+    <section class="view" id="view-analytics"></section>
+    <section class="view" id="view-annual"></section>
+    <section class="view" id="view-settings"></section>
+  </div>
+</main>
+
+<nav class="mobile-bar" aria-label="常用页面">
+  <a href="#/today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15.5 2 2 4-4"/></svg><span>今日</span></a>
+  <a href="#/plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>计划</span></a>
+  <a href="#/courses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>课程</span></a>
+  <a href="#/mistakes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><span>复习</span></a>
+  <button id="morePages" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>更多</span></button>
+</nav>
+
+<button type="button" class="backup-fab" id="quickFab" aria-label="快速记录与专注">快录</button>
+
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-mask" data-act="close-modal"></div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h3 id="modalTitle">标题</h3>
+      <button type="button" class="icon-btn" data-act="close-modal" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

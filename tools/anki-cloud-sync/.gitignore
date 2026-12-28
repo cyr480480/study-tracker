@@ -1,0 +1,9 @@
+.cache/
+__pycache__/
+*.pyc
+*.enc
+*.anki2
+*.anki2-wal
+*.anki2-shm
+*.anki2-journal
+.env

@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewMistake,undoMistakeGrade,mistakeDueInfo,setMistakePaused,resetMistakeFsrs} from '../web/js/core/mistakes.js';
+import {fsrsGrade} from '../web/js/core/review/fsrs.js';
+const now=Date.parse('2026-12-26T12:00:00+08:00');
+const grade={now,fsrs:true,fsrsResult:fsrsGrade(null,'good',now)};
+test('算法做题、同步和复习共用一次记录，撤销恢复计数和日期',()=>{
+  const p={id:'p',title:'链表',attempts:0,status:'todo',training:[]};
+  const state={algo:{problems:[p]},days:{}};
+  reviewMistake(state,'algo:p',grade);
+  assert.equal(p.attempts,1);
+  assert.deepEqual(p.syncAttempts,[p.training[0].id]);
+  assert.deepEqual(state.days['2026-12-26'].problems,['p']);
+  p.training.unshift({id:'later'});
+  assert.equal(undoMistakeGrade(state,'algo:p'),false);
+  p.training.shift();
+  assert.ok(undoMistakeGrade(state,'algo:p'));
+  assert.equal(p.attempts,0);
+  assert.equal(p.status,'todo');
+  assert.deepEqual(p.syncAttempts,[]);
+  assert.deepEqual(state.days['2026-12-26'].problems,[]);
+});
+test('自定义题暂停、重置、撤销、固定间隔和次日零点边界',()=>{
+  const m={id:'m',title:'测试',wrongCount:1,independentCount:0,mastery:'learning'};
+  const state={mistakes:[m]};
+  assert.equal(mistakeDueInfo(setMistakePaused(state,'m'),now).state,'paused');
+  setMistakePaused(state,'m',false);
+  reviewMistake(state,'m',grade);
+  assert.equal(m.independentCount,1);
+  assert.ok(undoMistakeGrade(state,'m'));
+  assert.equal(m.independentCount,0);
+  assert.equal(m.lastReviewAt,null);
+  resetMistakeFsrs(state,'m');
+  assert.equal(m.fsrs,undefined);
+  reviewMistake(state,'m','独立完成',{now});
+  assert.equal(mistakeDueInfo(m,now).state,'tomorrow');
+  assert.equal(mistakeDueInfo({fsrs:{card:{due:'2026-12-27T00:00:00+08:00'}}},now).due,false);
+});

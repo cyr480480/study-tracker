@@ -1,0 +1,68 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/web/app.js",
+      "!**/web/js/core/hot-lessons.js",
+      "!**/web/vendor"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "useArrowFunction": "off",
+        "noCommaOperator": "off",
+        "useOptionalChain": "off"
+      },
+      "correctness": {
+        "noInnerDeclarations": "off"
+      },
+      "style": {
+        "useTemplate": "off",
+        "useConst": "off",
+        "noDescendingSpecificity": "off"
+      },
+      "suspicious": {
+        "noAssignInExpressions": "off",
+        "noDoubleEquals": "off",
+        "noControlCharactersInRegex": "off"
+      },
+      "a11y": {
+        "noSvgWithoutTitle": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "shared/**/*.js",
+        "web/js/core/{charts,types,quick-capture,health-insight,structured-note}.js",
+        "web/js/ui/{md-editor,morph}.js",
+        "web/js/features/{shortcuts,ai-bridge,light-day}.js",
+        "web/js/features/obsidian/pull.js",
+        "tests/{unit,security,api,perf,e2e}/**/*.mjs"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConst": "error"
+          },
+          "suspicious": {
+            "noDoubleEquals": "error"
+          }
+        }
+      }
+    }
+  ]
+}

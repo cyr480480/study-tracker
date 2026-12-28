@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": []
+  },
+  "include": [
+    "web/js/core/types.js",
+    "web/js/core/charts.js",
+    "web/js/core/health-insight.js",
+    "web/js/core/quick-capture.js",
+    "web/js/core/structured-note.js",
+    "web/js/core/search/index.js",
+    "web/js/core/natural-sort.js",
+    "web/js/core/md5.js",
+    "web/js/core/review/load-balance.js",
+    "web/js/core/baidu-share.js",
+    "web/js/core/links.js",
+    "shared/merge-engine.js",
+    "web/js/ui/morph.js",
+    "web/js/features/sync-merge.js"
+  ]
+}
