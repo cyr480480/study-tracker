@@ -1,7 +1,5 @@
-import { sealSecret, openSecret, timingSafeEqualStr, ownersFor } from './server/crypto.js';
-function repo(env){
-  return /^[\w.-]+\/[\w.-]+$/.test(env.GARMIN_REPO)?env.GARMIN_REPO:'OWNER/garmin-health-daily';
-}
+import { createGithubDispatch } from './server/github-dispatch.js';
+import { timingSafeEqualStr, ownersFor } from './server/crypto.js';
 import { reply } from './server/http.js';
 // 仅原账户可读。后台任务只可上传指标和日报，核对日期、字段与日报摘要值，不接受客户端指定账户。
 const metricNames=new Set('sleep deep light rem awake nap score hrv hrvWeek rhr stress high low battery steps moderate vigorous workouts exercise distance acute chronic ratio recovery'.split(' '));
@@ -53,56 +51,6 @@ async function backfillReports(db,owner,dates){
 }
 
 // 仅在服务端保存专用令牌。绑定站点密钥和原账户，独立于学习备份。
-export async function collectGarmin(req,env,user){
-  if(!user)return reply({error:'signin'},401);
-  if(req.method!=='POST'||req.headers.get('X-Garmin-Request')!=='1'||
-    req.headers.get('Origin')!==new URL(req.url).origin||
-    req.headers.get('Sec-Fetch-Site')==='cross-site')return reply({error:'origin'},403);
-  const db=env.DB;
-  const owners=await ownersFor(env);
-  if(owners.results.length!==1||owners.results[0].account!==user)return reply({error:'account'},403);
-  if(+req.headers.get('Content-Length')>1024)return reply({error:'size'},413);
-  const {action,token}=await req.json();
-  if(action==='remove'){
-    await db.prepare("UPDATE health_dispatch SET sealed='',run_id='' WHERE account=?").bind(user).run();
-    return reply({removed:true});
-  }
-  if(!['start','status'].includes(action))return reply({error:'action'},400);
-  if(token!==undefined&&(action!=='start'||typeof token!=='string'||!/^github_pat_[a-zA-Z0-9_]{40,250}$/.test(token)))
-    return reply({error:'token'},400);
-  const row=await db.prepare('SELECT * FROM health_dispatch WHERE account=?').bind(user).first();
-  if(!token&&!row?.sealed)return reply({error:'setup'},409);
-  const pat=token||await openSecret(env.GARMIN_CONFIG_KEY,user,row.sealed.startsWith('v1:')?row.sealed:'v1:'+row.sealed);
-  const dispatch=action==='start',now=Date.now();
-  if(dispatch){
-    const lock=await db.prepare(`INSERT INTO health_dispatch(account,started) VALUES(?,?)
-      ON CONFLICT(account) DO UPDATE SET started=excluded.started,run_id=''
-      WHERE health_dispatch.started<=?`).bind(user,now,now-60000).run();
-    if(!lock.meta.changes)return reply({error:'busy'},429);
-  }else if(!row.run_id||row.started<now-900000)return reply({state:'unknown'});
-  const path=dispatch?'workflows/garmin.yml/dispatches':'runs/'+row.run_id;
-  const res=await fetch('https://api.github.com/repos/'+repo(env)+'/actions/'+path,{
-    method:dispatch?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(15000),
-    headers:{Authorization:'Bearer '+pat,Accept:'application/vnd.github+json','User-Agent':'StudyTracker',
-      'X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json'},
-    body:dispatch?JSON.stringify({ref:'main'}):undefined
-  });
-  if(!res.ok){
-    if(dispatch&&[401,403,404].includes(res.status)){
-      await db.prepare('UPDATE health_dispatch SET started=0 WHERE account=? AND started=?').bind(user,now).run();
-      return reply({error:'token'},403);
-    }
-    return reply({error:'github'},502);
-  }
-  const result=res.status===204?{}:await res.json();
-  if(!dispatch)return reply({state:result.status==='completed'?(result.conclusion==='success'?'success':'failed'):'pending'});
-  const sealed=token?await sealSecret(env.GARMIN_CONFIG_KEY,user,pat):row.sealed;
-  const run=Number.isSafeInteger(result.workflow_run_id)?String(result.workflow_run_id):'';
-  await db.prepare('UPDATE health_dispatch SET sealed=?,run_id=? WHERE account=? AND started=?')
-    .bind(sealed,run,user,now).run();
-  return reply({state:run?'pending':'unknown'},202);
-}
-
 export async function health(req,env,user){
   const {DB:db,HEALTH_WRITER:key}=env;
   const writer=key && await timingSafeEqualStr(req.headers.get('X-Health-Key'),key);
@@ -126,7 +74,7 @@ export async function health(req,env,user){
     const rows=await db.prepare('SELECT day,collected,metrics FROM health_days WHERE account=? AND day<? ORDER BY day DESC LIMIT 90').bind(user,before).all();
     const response=reply(rows.results.map(r=>({day:r.day,collected:r.collected,...JSON.parse(r.metrics)})));
     const auth=await db.prepare('SELECT failure FROM garmin_session WHERE account=?').bind(user).first();
-    response.headers.set('X-Garmin-Repo',repo(env));
+    response.headers.set('X-Garmin-Repo',dispatch.repo(env));
     if(auth?.failure)response.headers.set('X-Garmin-Auth-Failed',String(auth.failure));
     return response;
   }
@@ -190,3 +138,10 @@ export async function health(req,env,user){
   await db.batch(statements);
   return reply({accepted:rows.length});
 }
+
+const dispatch=createGithubDispatch({
+  table:'health_dispatch',workflow:'garmin.yml',requestHeader:'X-Garmin-Request',
+  defaultRepo:'OWNER/garmin-health-daily',repoEnvKey:'GARMIN_REPO',
+  keyEnvKeys:['GARMIN_CONFIG_KEY'],allowLegacyPrefix:true
+});
+export const collectGarmin=dispatch.collect;

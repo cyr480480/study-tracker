@@ -16,7 +16,11 @@ async function loadEsbuild() {
 }
 
 const esbuild = await loadEsbuild();
-const css = fs.readdirSync('web/css').filter(n=>n.endsWith('.css')).sort()
+const styles = fs.readdirSync('web/css').filter(n=>n.endsWith('.css')).sort();
+if(read('web/styles.css').replaceAll('\r','').trim()!==styles.map(n=>'@import "./css/'+n+'";').join('\n')){
+  throw Error('web/styles.css 与 web/css 不一致，请按文件名顺序更新导入列表');
+}
+const css = styles
   .map(n=>read('web/css/'+n)).join('\n');
 add('index.html', read('web/index.html'));
 add('sw.js', read('web/sw.js'));
@@ -34,11 +38,13 @@ for (const file of fs.readdirSync('web/vendor').sort()) {
   else if (file.endsWith('.js') || file.endsWith('.mjs')) add('vendor/' + file, fs.readFileSync(full, 'utf8'));
 }
 
+const requiredScripts=new Set();
 if (esbuild) {
   // 前端：以 main.js 为入口做代码分割打包，动态 import 的题解数据仍按需加载。
   const outdir = 'dist/client';
   fs.rmSync(outdir, { recursive: true, force: true });
-  await esbuild.build({
+  const bundled=await esbuild.build({
+    metafile:true,
     entryPoints: ['web/js/main.js'],
     outdir,
     bundle: true,
@@ -52,6 +58,15 @@ if (esbuild) {
     entryNames: '[name]-[hash]',
     chunkNames: 'chunk-[hash]'
   });
+  // 只把主入口的静态依赖列为离线启动必需资源，动态模块允许稍后补齐。
+  const outputs=bundled.metafile.outputs;
+  function markStatic(file){
+    const url='/js/'+path.basename(file);
+    if(requiredScripts.has(url))return;
+    requiredScripts.add(url);
+    for(const dep of outputs[file].imports)if(dep.kind==='import-statement')markStatic(dep.path);
+  }
+  markStatic(Object.keys(outputs).find(file=>outputs[file].entryPoint==='web/js/main.js'));
   const files = fs.readdirSync(outdir).filter(file => file.endsWith('.js')).sort();
   for (const file of files) add('js/' + file, fs.readFileSync(path.join(outdir, file), 'utf8'));
   add('styles.css', (await esbuild.transform(css, { loader: 'css', charset: 'utf8', minify: true, legalComments: 'none' })).code);
@@ -86,7 +101,9 @@ add('js/boot.js',boot[1]);
 assets['/index.html']=assets['/index.html'].replace(boot[0],'<script src="js/boot.js"></script>');
 const buildId=hash(JSON.stringify(assets));
 const files=Object.keys(assets).filter(p=>!['/index.html','/sw.js'].includes(p)&&!(esbuild&&['/js/main.js','/styles.css'].includes(p)));
-add('sw-manifest.json',JSON.stringify({buildId,files}));
+const core=files.filter(p=>p==='/js/boot.js'||p.startsWith('/styles')||requiredScripts.has(p)||
+  (!esbuild&&(/\.(m?js)$/.test(p)&&!p.includes('/katex/')&&!/hot-lessons|hot-diagrams|anki-package/.test(p))));
+add('sw-manifest.json',JSON.stringify({buildId,files,core}));
 assets['/sw.js']=assets['/sw.js'].replaceAll('__BUILD_ID__',buildId);
 fs.mkdirSync('dist/server',{recursive:true});
 fs.writeFileSync('dist/.assets.mjs','export const assets='+JSON.stringify(assets)+';\n');

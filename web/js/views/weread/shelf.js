@@ -23,7 +23,7 @@ function readingIntro() {
     </div>
     <div class="wr-pair">
       <label for="wrKey">微信读书 API Key</label>
-      <input id="wrKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="wrk-…" value="${esc(s.pendingKey)}" ${s.loading ? 'disabled' : ''}>
+      <input id="wrKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="wrk-…" ${s.loading ? 'disabled' : ''}>
       <button class="btn primary" data-act="wr-connect" ${s.loading ? 'disabled' : ''}>${s.loading ? '正在读取书架…' : expired ? '重新连接' : '连接书架'}</button>
       ${s.connectError ? '<p class="wr-error-line" role="alert">' + esc(s.connectError) + '</p>' : ''}
       <p class="help">API Key 只发送到本站云端，用于代你只读拉取微信读书数据，保存在你的账号下；不会出现在页面上，也不写入学习备份。</p>
@@ -178,7 +178,7 @@ function paintWeRead() {
     body = (s.error ? '<div role="alert" class="wr-error">' + esc(s.error) + ' <button class="btn sm" data-act="wr-retry">重试</button></div>' : '') +
       (location.protocol === 'file:' ? '<div class="card">微信读书已改为云端同步，请打开云端站点使用。</div>' : readingPreview() + readingIntro());
   } else {
-    if (s.error) body += '<div role="alert" class="wr-error">' + esc(s.error) + '</div>';
+    if (s.error) body += '<div role="alert" class="wr-error">' + esc(s.error) + ' <button class="btn sm" data-act="wr-retry">重试</button></div>';
     if (s.authExpired) {
       body += '<div role="alert" class="wr-error">' + esc(s.serverError || '微信读书授权已失效，请重新获取 API Key 后连接。') + '</div>' + readingIntro();
     } else if (s.stale) {

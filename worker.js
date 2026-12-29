@@ -7,7 +7,7 @@ import { validateData } from './web/js/core/validate.js';
 import { anki, collectAnki } from './anki.js';
 import { health, collectGarmin } from './health.js';
 import { weread } from './weread.js';
-import { backupRequest } from './backup-server.js';
+import { backupRequest } from './server/backup/index.js';
 import { bili } from './bili.js';
 // 由 Sites 在请求到达 Worker 前验证访问者身份。任何读写都只使用该身份。
 const endpoint = '/api/study';
@@ -21,7 +21,10 @@ async function readStudy(db, user, since = -1) {
       const bytes = new Uint8Array(row.data);
       const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
       result.state = await new Response(stream).json();
-      delete result.state.ankiCards;
+      if(Object.hasOwn(result.state,'ankiCards')){
+        result.legacyCards=true;
+        delete result.state.ankiCards;
+      }
     }
     return result;
 }
@@ -117,6 +120,14 @@ const routes = {
     const user = request.headers.get('oai-authenticated-user-id');
     const url = new URL(request.url);
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
+    if(path==='/api/healthz'){
+      if(request.method!=='GET')return reply({error:'method'},405);
+      if(!user&&request.headers.get('Sec-Fetch-Site')!=='same-origin')return reply({error:'signin'},401);
+      try{
+        if((await env.DB.prepare('SELECT 1 AS ok').bind().first())?.ok===1)return reply({ok:true,db:true});
+      }catch{/* 不返回数据库错误详情 */}
+      return reply({ok:false,db:false},503);
+    }
     if(path==='/api/anki/collect'){
       try{return await collectAnki(request,env,user);}
       catch{return reply({error:'unavailable'},503);}

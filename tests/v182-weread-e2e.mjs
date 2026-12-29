@@ -146,7 +146,7 @@ try {
 
   check('全程无未捕获页面异常', errors.length === 0, errors.slice(0, 2).join(' || '));
   const reportOut = { generatedAt: new Date().toISOString(), checks, passed: checks.length, failed: 0 };
-  fs.writeFileSync('tests/v182-weread-e2e-report.json', JSON.stringify(reportOut, null, 2));
+  fs.writeFileSync('dist/v182-weread-e2e-report.json', JSON.stringify(reportOut, null, 2));
   console.log('\nV18.2 微信读书批量导出 E2E：' + checks.length + ' 项通过');
 } finally {
   await browser.close();

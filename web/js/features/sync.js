@@ -1,3 +1,19 @@
+import {warnSize} from '../core/store.js';
+import {hasFreshDraft} from './drafts.js';
+
+let uploading=0,cleanupStarted=false;
+async function cleanupLegacy(){
+  if(cleanupStarted||!account)return;
+  cleanupStarted=true;
+  try{
+    await fetch('/api/study?removeCards',{method:'POST',headers:{'Content-Type':'application/json','X-Study-Account':account},body:'{}'});
+  }catch{/* 下次加载旧快照时重试 */}
+}
+window.addEventListener('beforeunload',event=>{
+  if(navigator.webdriver||window.__SILENT_TEST__||(!uploading&&!hasFreshDraft()))return;
+  event.preventDefault();
+  event.returnValue=true;
+});
 import { readRaw, writeRaw, flushStorage } from '../core/storage-engine.js';
 import { KEY } from '../core/config.js';
 import { newState, normalize, replaceState, storageStatus, ui } from '../core/store.js';
@@ -110,18 +126,20 @@ async function request(revision, state) {
   }
   const timeout = setTimeout(() => controller.abort(),20000);
   let response;
+  if(state)uploading++;
   try {
     response = await fetch('/api/study' + (state ? '' : '?since=' + revision), options);
   } catch (e) {
     throw new SyncError((state ? '上传' : '读取') + (e.name === 'AbortError' ? '超时' : '请求未能连接到站点') + ' · 本机记录已保留，将自动重试',true,e.name==='AbortError'?'network':'offline');
-  } finally { clearTimeout(timeout); }
+  } finally { if(state)uploading--; clearTimeout(timeout); }
   if (response.type === 'opaqueredirect' || response.headers.get('content-type')?.includes('text/html'))
     throw new SyncError('登录已失效，请刷新本站重新登录。本机记录仍保留',false,'auth',401);
   if (response.status === 409) return null;
   if ([401,403].includes(response.status)) throw new SyncError('登录状态已变化，请刷新页面重新登录',false,'auth',response.status);
+  if(response.status===413)warnSize();
   if (response.status === 413) throw new SyncError('记录超出云端容量，仅存本机，请先备份并精简内容',false,'size',413);
   if (response.status === 400) throw new SyncError('数据格式异常，已暂停同步，请先导出本机备份',false,'format',400);
-  if (!response.ok) throw new SyncError('云端' + (state ? '上传' : '读取') + '失败（HTTP ' + response.status + '），本机记录已保留，将自动重试',response.status>=500||response.status===429,response.status===429?'rate':'server',response.status);
+  if (!response.ok) throw new SyncError('云端' + (state ? '上传' : '读取') + '暂时失败，本机记录已保留，将自动重试',response.status>=500||response.status===429,response.status===429?'rate':'server',response.status);
   const data = await response.json();
   if (!Number.isSafeInteger(data.revision) || data.revision < 0) throw new SyncError('云端没有返回有效的记录版本，请刷新重试',false,'format');
   return data;
@@ -201,6 +219,11 @@ async function reconcile(decision) {
   const first = initial;
   initial = null;
   const remote = first && first.revision >= base.revision ? first : await request(base.revision);
+  if(document.documentElement.dataset.offline){
+    delete document.documentElement.dataset.offline;
+    window.dispatchEvent(new Event('study-connected'));
+  }
+  if(remote.legacyCards===true)void cleanupLegacy();
   if (remote.revision < base.revision) throw new SyncError('云端版本暂未更新，稍后重试');
   if (remote.revision === base.revision) remote.state = base.state;
   else remote.state = normalize(remote.state);
@@ -281,7 +304,7 @@ async function sync(decision) {
     const label=syncErr?syncErr.message:err.name === 'QuotaExceededError' ?
       '本机空间不足，请先备份并释放空间' : err.name === 'SecurityError' ?
       '浏览器限制了本机存储，请允许本站保存数据后刷新' : err.message?.startsWith('请检查备份中的') ?
-      err.message + '，原记录已保留' : '同步未完成（' + err.name + '）· 本机记录已保留，将自动重试';
+      err.message + '，原记录已保留' : '同步暂未完成，本机记录已保留，将自动重试';
     if(retryable){
       const delay=retryDelay(retryAttempt);
       retryAttempt++;
@@ -324,16 +347,6 @@ async function exportConflict() {
 }
 
 export function startSync() {
-  const marker=localCacheKey+'cards-removed';
-  async function cleanup(){
-    try{
-      if(!account || localStorage.getItem(marker))return;
-      const r=await fetch('/api/study?removeCards',{method:'POST',headers:{'Content-Type':'application/json','X-Study-Account':account},body:'{}'});
-      if(r.ok && (await r.json()).clean)localStorage.setItem(marker,'1');
-    }catch{/* 下次联网或打开时重试。 */}
-  }
-  cleanup();
-  window.addEventListener('online',cleanup);
   const bootstrap = document.getElementById('initialStudy');
   if (bootstrap) {
     try { initial = JSON.parse(bootstrap.textContent); } catch { initial = null; }

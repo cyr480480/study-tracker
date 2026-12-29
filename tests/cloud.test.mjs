@@ -85,6 +85,7 @@ test('清理旧记录和历史中的卡片，其他字段、版本及其他账�
     const cols=table==='study_records'?'(account,revision,payload,updated_at)':'(account,revision,payload,updated_at)';
     for(const user of ['a','b'])env.sql.prepare('INSERT INTO '+table+cols+' VALUES(?,?,?,?)').run(user,7,gzipSync(JSON.stringify(legacy)),123);
   }
+  assert.equal((await (await client(env,'a')).json()).legacyCards,true);
   for(let n=0;n<2;n++){
     const res=await worker.fetch(new Request(root+'/api/study?removeCards',{method:'POST',headers:{'oai-authenticated-user-id':'a','X-Study-Account':'a','Content-Type':'application/json'},body:'{}'}),env);
     assert.equal(res.status,200);

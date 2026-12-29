@@ -1,3 +1,4 @@
+import {examDate} from '../../core/exam-date.js';
 import {diskUrl} from '../../core/baidu-share.js';
 /* =========================================================
  * Obsidian 同步 · 笔记生成
@@ -10,7 +11,7 @@ import { todayStr, fmtCn, shiftDay } from '../../core/util.js';
 import { state } from '../../core/store.js';
 import { activeCourses, historyCourses, globalStats, courseStats, streak, longestStreak, totalMinutes, totalStudyDays, dayHasContent } from '../../core/stats.js';
 import { libraryStats, findResource } from '../library-data.js';
-import { historicalProblem, algoStats, problemNotesText } from '../../views/algo.js';
+import { historicalProblem, algoStats, problemNotesText } from '../../views/algo/index.js';
 import { obs, OBS_TIP } from './state.js';
 import { pad3, obsName, obsUnique, tc, quote, obsFM, obsModuleRoot, obsWhereRes } from './format.js';
 import { allMistakes, algoToMistake, mistakeDue } from '../../core/mistakes.js';
@@ -59,7 +60,7 @@ function obsBuild() {
     out.push('| 累计时长 | ' + mins + ' 分钟（' + (mins / 60).toFixed(1) + ' 小时） |');
     out.push('| 连续打卡 | 当前 ' + streak() + ' 天 · 最长 ' + longestStreak() + ' 天 |');
     out.push('| 每日目标 | ' + (state.settings.dailyGoal || 3) + ' 节 |');
-    if (state.settings.targetDate) out.push('| 目标日期 | ' + tc(state.settings.targetDate) + ' |');
+    if (examDate(state.settings)) out.push('| 目标日期 | ' + tc(examDate(state.settings)) + ' |');
     out.push('');
 
     out.push('## 课程进度');

@@ -1,3 +1,4 @@
+import {draftHints} from '../features/drafts.js';
 import {diskButtons} from '../features/baidu-course.js';
 import {diskUrl} from '../core/baidu-share.js';
 import {episodeLinks} from '../features/links.js';
@@ -9,8 +10,11 @@ function durationLabel(eps){
   const unknown=eps.filter(e=>!e.done&&!e.durationSec).length;
   return '<div class="row">剩余时长约 '+Math.floor(m/60)+' 小时 '+m%60+' 分'+
     (unknown?'（'+unknown+' 节按 25 分估算）':'')+
-    '<select style="width:auto;min-height:36px" aria-label="播放倍速" class="course-speed">'+
-    speeds.map(n=>'<option value="'+n+'"'+(speed()===n?' selected':'')+'>'+(Number.isInteger(n)?n.toFixed(1):n)+'x</option>').join('')+'</select></div>';
+    '</div>';
+}
+function speedControl(){
+  return '<label>播放倍速 <select style="width:auto;min-height:36px" aria-label="播放倍速" class="course-speed">'+
+    speeds.map(n=>'<option value="'+n+'"'+(speed()===n?' selected':'')+'>'+(Number.isInteger(n)?n.toFixed(1):n)+'x</option>').join('')+'</select></label>';
 }
 if(typeof document!=='undefined')document.addEventListener('change',event=>{
   if(!event.target.matches('.course-speed'))return;
@@ -64,7 +68,7 @@ function renderCourses() {
       '<button class="ctab ' + (!isHistory ? 'on' : '') + '" data-act="course-tab" data-tab="active">在学课程 <span class="ctab-n">' + actives.length + '</span></button>' +
       '<button class="ctab ' + (isHistory ? 'on' : '') + '" data-act="course-tab" data-tab="history">历史学习 <span class="ctab-n">' + archived.length + '</span></button>' +
     '</div>' +
-    '<div class="toolbar">' +
+    '<div class="toolbar">' + speedControl()+
       '<div class="search"><input id="courseSearch" placeholder="搜索课程 / 课时…" value="' + esc(ui.courseQuery) + '"></div>' +
       '<span class="hint dim" style="font-size:12px">' + (q ? '匹配 ' + shown.length + ' 门' : '') + '</span>' +
     '</div>' +
@@ -270,7 +274,7 @@ function courseHtml(c, q) {
         '<span class="ep-n">' + String(idx).padStart(2, '0') + '</span>' +
         (e.baiduPath?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(diskUrl(e.baiduPath.slice(0,e.baiduPath.lastIndexOf('/'))))+'">打开网盘</a>':'')+
         '<span class="ep-t" data-act="toggle-note" data-id="' + esc(e.id) + '" title="' + esc(e.title) + ' · 点击查看/添加笔记与标记">' + esc(e.title) + '</span>' +
-        (isNext ? '<span class="ep-next-tag">下一节</span>' : '') +
+        (isNext&&!isHis?'<button class="btn sm blue" data-ep-timer="'+esc(e.id)+'">专注本节</button>':'') +
         masteryBadge(e) + noteIcon + dateTag +
         '<span class="ep-a">' +
           (e.url ? '<button class="icon-btn" data-act="ep-open" data-id="' + esc(e.id) + '" title="打开这个视频">↗</button>' : '') +
@@ -289,10 +293,11 @@ function courseHtml(c, q) {
       '<button class="btn sm blue" data-ep-mode="next" '+(firstUndoneIdx<0?'disabled':'')+'>定位下一节</button>'+
       [['all','全部'],['pending','未完成'],['notes','有笔记'],['review','需复习']].map(([v,l])=>'<button class="btn sm ghost" data-ep-mode="'+v+'" aria-pressed="'+(mode===v)+'">'+l+'</button>').join('')+
       (foldCount&&!q?'<button class="btn sm ghost" data-ep-mode="fold" data-count="'+foldCount+'">'+(folded?'已折叠 '+foldCount+' 节已完成 · 展开':'折叠已完成')+'</button>':'')+'</div>':'') +
-      diskButtons(c)+'<button class="btn sm" data-disk="'+(c.baiduDir?'sync':'course')+'" data-cid="'+esc(c.id)+'">'+(c.baiduDir?'同步网盘新增课时':'从百度网盘导入目录')+'</button>'+
-      '<button class="btn sm" data-disk="mount" data-cid="'+esc(c.id)+'">关联网盘资料</button>'+
+      diskButtons(c)+(c.baiduDir?'<button class="btn sm" data-disk="sync" data-cid="'+esc(c.id)+'">同步网盘新增</button>':'')+
+      '<details class="action-menu"><summary class="btn sm">导入课时 ▾</summary><div>'+
+      '<button class="btn sm" data-disk="course" data-cid="'+esc(c.id)+'">从百度网盘导入目录</button>'+
       '<button class="btn sm ghost" data-act="import-bili" data-cid="' + esc(c.id) + '">从 B 站链接导入</button>' +
-      '<button class="btn sm ghost" data-act="batch-ep" data-cid="' + esc(c.id) + '">批量粘贴目录</button>' +
+      '<button class="btn sm ghost" data-act="batch-ep" data-cid="' + esc(c.id) + '">批量粘贴目录</button></div></details>' +
       (eps.length > 6 ? '<span class="hint" style="margin-left:auto;font-size:12px;color:var(--dim)">共 ' + eps.length + ' 节 · 列表内部可滚动</span>' : '') +
     '</div>';
 
@@ -325,11 +330,11 @@ function courseHtml(c, q) {
           (localCount === 1 ? '<button class="btn sm ghost" data-act="manage-local" data-cid="' + esc(c.id) + '">管理关联</button>' : '') +
           (isHis
             ? '<button class="btn sm" data-act="course-restore" data-cid="' + esc(c.id) + '">恢复在学</button>' +
-              '<button class="btn sm ghost" data-act="course-local" data-cid="' + esc(c.id) + '" title="查看 / 关联这门课的本地资料">本地资料' + (localCount ? ' ' + localCount : '') + '</button>' +
+              materials(c,localCount)+
               '<button class="btn sm ghost" data-act="course-more" data-cid="' + esc(c.id) + '">⋯</button>'
             : '<button class="btn sm" data-act="ep-add" data-cid="' + esc(c.id) + '">+ 课时</button>' +
               '<button class="btn sm" data-act="course-edit" data-cid="' + esc(c.id) + '">编辑</button>' +
-              '<button class="btn sm ghost" data-act="course-local" data-cid="' + esc(c.id) + '" title="查看 / 关联这门课的本地资料">本地资料' + (localCount ? ' ' + localCount : '') + '</button>' +
+              materials(c,localCount)+
               '<button class="btn sm ghost" data-act="course-done" data-cid="' + esc(c.id) + '" title="学完这门课后归档到历史学习">标记已学完</button>' +
               (c.url ? '<a class="btn sm blue" href="' + esc(c.url) + '" target="_blank" rel="noopener">打开课程</a>' : '') +
               '<button class="btn sm ghost" data-act="course-more" data-cid="' + esc(c.id) + '">⋯</button>') +
@@ -366,6 +371,7 @@ function refreshCourseList() {
       if (top) el.scrollTop = top;
     });
   }
+  draftHints();
   if (exam) return;
   var tabs = $$('.ctab');
   if (tabs.length) {
@@ -405,3 +411,10 @@ document.addEventListener('click',event=>{
     if(!reduced)row?.animate([{backgroundColor:'var(--blue)'},{backgroundColor:'transparent'}],900);
   }else list.scrollTop=0;
 });
+
+function materials(c,count){
+  const id=esc(c.id);
+  return '<details class="action-menu"><summary class="btn sm">课程资料</summary><div>'+
+    '<button class="btn sm" data-act="course-local" data-cid="'+id+'">本地资料'+(count?' '+count:'')+'</button>'+
+    '<button class="btn sm" data-disk="mount" data-cid="'+id+'">关联网盘资料</button></div></details>';
+}

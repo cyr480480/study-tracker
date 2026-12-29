@@ -1,3 +1,5 @@
+import {githubSync} from '../features/github-sync.js';
+import {remoteRead,invalidate} from '../core/remote-cache.js';
 import {state} from '../core/store.js';
 import {addReview} from '../features/links.js';
 import {esc} from '../core/util.js';
@@ -15,8 +17,8 @@ function duration(ms){
 const durationHtml=time=>duration(time).replace(/(\d+) (小时|分|秒)/g,'<span class="anki-unit">$1 $2</span>');
 const states=['新卡','学习中','复习阶段','重学中','暂停','搁置'];
 const grades=['重来','困难','良好','简单'];
-const gradeColors=['#e47b76','#efad45','#4175e6','#2ab596'];
-const palette=['#8a9db8','#458ced','#19ab91','#ad80ea','#efad58','#9ca3af'];
+const gradeColors=['var(--bad-ink)','var(--gold-ink)','var(--java-ink)','var(--ok-ink)'];
+const palette=['var(--muted)','var(--java-ink)','var(--ok-ink)','var(--bad-ink)','var(--gold-ink)','var(--text)'];
 let tree=[],index=0,date='',query='',loaded=0,busy=false,failed=false,stamp=0,dates=[],unassigned=null,check=null,_snapshot=null;
 let showEmpty=false,recentOnly=false,sortBy='answers';
 function build(data){
@@ -108,7 +110,7 @@ function historyHtml(){
     <p class="help">${esc(unassigned.reason)} 这些记录仍计入累计学习统计，不会从总量中删除；由于缺少可靠的原始牌组信息，不猜测归属。</p>
     <div class="study-metrics"><div>作答次数<b>${h.answers}</b></div><div>学习用时<b>${duration(h.time)}</b></div><div>有效天数<b>${h.answerDays}</b></div><div>日期范围<b>${h.dateRange?h.dateRange[0]+' ～ '+h.dateRange[1]:'—'}</b></div></div>
     <div class="anki-history-days">${h.days.slice().reverse().slice(0,31).map(d=>`<span><b>${d.day}</b> ${d.answers} 次 · ${duration(d.time)}</span>`).join('')||'<span class="help">所选日期没有历史作答</span>'}</div>
-    <p class="help">数据来源：Anki 快照中已删除卡片仍保留下来的 revlog 历史；不会修改或恢复真实 Anki 数据。</p>
+    <p class="help">数据来源：Anki 快照中已删除卡片仍保留下来的复习历史；不会修改或恢复真实 Anki 数据。</p>
   </details>`;
 }
 function list(){
@@ -130,7 +132,7 @@ function paint(){
   const item=tree[index];
   root.innerHTML=`<div class="page-head"><div><h1>Anki 学习</h1><div class="sub">${stamp?'AnkiWeb 云端快照 · '+cn(stamp)+'（北京时间）':'官方 AnkiWeb 牌组与学习记录'}</div></div>
     <div class="head-actions">${item?`<select aria-label="作答日期" id="ankiDate"><option value="">全部作答日期</option>${dates.map(d=>`<option value="${d}" ${date===d?'selected':''}>${d}</option>`).join('')}</select>`:''}
-    <button id="ankiRefresh" class="btn" ${busy||collecting?'disabled':''}>${busy?'读取中…':'刷新云端'}</button>
+    <button id="ankiRefresh" class="btn" ${busy||collecting?'disabled':''}>${busy?'读取中…':failed?'重试':'刷新云端'}</button>
     <button id="ankiSyncConfig" class="btn" ${collecting||busy?'disabled':''}>同步设置</button>
     <button id="ankiSync" class="btn primary" ${collecting||busy?'disabled':''}>${collecting?'同步中…':'立即同步 AnkiWeb'}</button></div></div>
     ${notice?`<p role="status" class="card">${esc(notice)} ${logRepo?`<a target="_blank" rel="noopener noreferrer" href="https://github.com/${esc(logRepo)}/actions">查看任务日志 ↗</a>`:''}</p>`:''}
@@ -171,7 +173,7 @@ async function refresh(){
   if(busy)return;
   busy=true;paint();
   try{
-    const res=await fetch('/api/anki',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const res=await remoteRead('/api/anki');
     if(!res.ok)throw Error();
     const repo=res.headers.get('X-Anki-Repo');
     logRepo=/^[\w.-]+\/[\w.-]+$/.test(repo)?repo:'';
@@ -194,7 +196,7 @@ root.addEventListener('click',e=>{
   if(!b)return;
   if(b.id==='ankiSync')return startCollection();
   if(b.id==='ankiSyncConfig')return configureCollection();
-  if(b.id==='ankiRefresh')return refresh();
+  if(b.id==='ankiRefresh'){invalidate('anki');return refresh();}
   if(b.dataset.deck){index=Number(b.dataset.deck);query='';paint();window.scrollTo(0,0);}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.view==='anki')renderAnki();});
@@ -213,70 +215,9 @@ root.addEventListener('click',e=>{
 
 let logRepo='';
 let collecting=false,notice='';
-async function requestCollection(action,token){
-  const response=await fetch('/api/anki/collect',{method:'POST',signal:AbortSignal.timeout(22000),
-    headers:{'Content-Type':'application/json','X-Anki-Request':'1'},body:JSON.stringify({action,token})});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error);
-  return data.state;
-}
-function configureCollection(){
-  if(collecting||document.getElementById('ankiSyncDialog'))return;
-  const dialog=document.createElement('dialog');
-  dialog.id='ankiSyncDialog';
-  dialog.setAttribute('aria-label','AnkiWeb 同步设置');dialog.className='card';
-  dialog.innerHTML=`<form method="dialog" autocomplete="off">
-    <h3>AnkiWeb 同步设置</h3>
-    <p>在 GitHub <a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=AnkiWeb%20sync&amp;target_name=${esc(logRepo.split("/")[0])}&amp;actions=write">创建细粒度令牌 ↗</a>，只选择 <strong>${esc(logRepo||"Anki 云任务")}</strong> 仓库，授予 Actions 读写权限。</p>
-    <label>GitHub 细粒度令牌<input type="password" autocomplete="new-password" required maxlength="261" placeholder="github_pat_…"></label>
-    <p class="help">首次同步请求获准后，令牌将加密保存在站点后台。移除配置不会影响每日定时任务。</p>
-    <div class="head-actions"><button class="btn primary" value="save">保存并同步</button>
-    <button class="btn" value="cancel" formnovalidate>取消</button>
-    <button class="btn ghost" value="remove" formnovalidate>移除配置</button></div></form>`;
-  document.body.append(dialog);
-  dialog.onclose=()=>{
-    const input=dialog.querySelector('input'),value=input.value.trim();
-    input.value='';dialog.remove();
-    if(dialog.returnValue==='save'&&value)startCollection(value);
-    if(dialog.returnValue==='remove')removeCollection();
-  };
-  dialog.showModal();
-}
-async function removeCollection(){
-  collecting=true;
-  notice='正在移除配置…';paint();
-  try{
-    await requestCollection('remove');
-    notice='已移除手动同步配置，定时同步不受影响。';
-  }catch{notice='移除失败，请稍后重试。';}
-  finally{collecting=false;paint();}
-}
-async function startCollection(token){
-  if(collecting)return;
-  const previous=stamp;
-  collecting=true;notice='正在提交同步请求…';paint();
-  try{
-    let status=await requestCollection('start',token);
-    token='';
-    notice='已提交云端同步，正在从官方 AnkiWeb 拉取最新数据（请确保手机端已点击 Anki 同步）…';paint();
-    const deadline=Date.now()+180000;
-    for(let i=0;i<30&&Date.now()<deadline;i++){
-      await new Promise(resolve=>setTimeout(resolve,6000));
-      if(status==='pending')status=await requestCollection('status');
-      if(status==='failed'){notice='同步失败，请查看 GitHub Actions 日志。';return;}
-      if(status==='success'||status==='unknown'){
-        await refresh();
-        if(failed){notice='暂时无法读取同步结果，请稍后刷新云端。';return;}
-        if(stamp>previous){notice='已从官方 AnkiWeb 更新最新数据。';return;}
-        if(status==='success'){
-          notice='同步完成，未发现更新的 AnkiWeb 记录，请确认手机端已点击同步。';return;
-        }
-      }
-    }
-    notice='尚未确认同步结果，请查看任务日志，稍后刷新云端。';
-  }catch(err){
-    if(err.message==='setup'){collecting=false;notice='';configureCollection();return;}
-    notice=({token:'令牌无效或权限不足，请在同步设置中重新配置。',busy:'请求过于频繁，请稍后再试。',config:'服务端加密密钥不可用，请检查配置。',account:'仅站点唯一所有者可同步。',signin:'请重新登录后再试。'})[err.message]||'同步请求失败，请稍后重试。';
-  }finally{collecting=false;paint();}
-}
-
+const {startCollection,configureCollection}=githubSync({
+  channel:'anki',repo:()=>logRepo,failed:()=>failed,
+  stamp:()=>stamp,refresh,
+  update:(busy,message)=>{collecting=busy;notice=message;paint();}
+});
+window.addEventListener('study-account-changed',()=>{tree=[];loaded=stamp=index=0;dates=[];_snapshot=null;notice=logRepo='';});

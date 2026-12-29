@@ -1,9 +1,9 @@
 import {esc} from './util.js';
-const colors=['primary','ok','gold','bad','muted','text'];
+const colors=['java-ink','ok-ink','gold-ink','bad-ink','muted','text'];
 const color=i=>'var(--'+colors[i%colors.length]+',var(--text))';
 const finite=Number.isFinite;
 const fmt=n=>String(Math.round(n*100)/100);
-function point(label){return ' tabindex="0" role="img" data-point="" aria-label="'+esc(label)+'"';}
+function point(label,interactive=false){return ' tabindex="0" role="'+(interactive?'button':'img')+'" data-point="" aria-label="'+esc(label)+'"';}
 function change(v,prev){return finite(prev)?' · 环比 '+(v>=prev?'+':'')+fmt(v-prev):'';}
 function frame(content,o,legend='',width=480){
   return '<figure class="chart"><figcaption>'+esc(o.title||'')+'</figcaption><div class="chart-scroll"><svg role="group" aria-label="'+esc(o.title||'数据图')+'" viewBox="0 0 '+width+' 168" style="--chart-width:'+width+'px">'+content+'</svg></div>'+legend+'</figure>';
@@ -27,8 +27,11 @@ function labels(names,x){
 }
 export function svgLineChart(series,opts={}){
   const values=series.map(s=>typeof s==='number'?s:s?.value),names=series.map((s,i)=>s?.label||String(i+1));
-  const max=Math.max(1,...values.filter(finite)),x=i=>50+i*416/Math.max(1,values.length-1),y=v=>140-v/max*120;
-  let html=axes(max)+labels(names,x);
+  const present=values.filter(finite),zoom=opts.zeroBaseline===false&&present.length;
+  const lo=zoom?Math.min(...present):0,hi=zoom?Math.max(...present):Math.max(1,...present);
+  const padding=zoom?Math.max(1,(hi-lo)*.12):0,min=lo-padding,max=hi+padding;
+  const x=i=>50+i*416/Math.max(1,values.length-1),y=v=>140-(v-min)/(max-min)*120;
+  let html=axes(max,min)+labels(names,x);
   if(opts.area)html+=linePath(values,x,y,true);
   html+='<g stroke="'+color(0)+'" stroke-width="2">'+linePath(values,x,y,false)+'</g>';
   if(opts.ma7){
@@ -39,7 +42,7 @@ export function svgLineChart(series,opts={}){
     html+='<g stroke="var(--text)" stroke-dasharray="5 3">'+linePath(avg,x,y,false)+'</g>';
   }
   values.forEach((v,i)=>{
-    if(finite(v))html+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="'+color(0)+'"'+point(names[i]+' · '+fmt(v)+(opts.unit||'')+change(v,values[i-1]))+'/>';
+    if(finite(v))html+='<circle '+(opts.clickable?'data-chart-day="'+esc(names[i])+'" ':'')+'cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="'+color(0)+'"'+point(names[i]+' · '+fmt(v)+(opts.unit||'')+change(v,values[i-1]),opts.clickable)+'/>';
   });
   return frame(html,opts,opts.ma7?'虚线为连续 7 日均值':'');
 }

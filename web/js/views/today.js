@@ -1,6 +1,7 @@
+import {examDate} from '../core/exam-date.js';
 import {lightDay} from '../features/light-day.js';
 import {svgLineChart} from '../core/charts.js';
-import {cachedHighlights} from './weread.js';
+import {cachedHighlights} from './weread/index.js';
 import {openDetail} from './mistakes.js';
 import {normalizePlan} from '../core/plan.js';
 /* =========================================================
@@ -38,25 +39,15 @@ function nextEpisode() {
 }
 
 function weekTrendHtml(today) {
-  var days = [];
-  for (var i = 6; i >= 0; i--) {
-    var d = shiftDay(today, -i);
-    var rec = state.days[d];
-    days.push({ date: d, mins: rec ? (rec.minutes || 0) : 0, isToday: i === 0 });
-  }
-  var max = Math.max(30, ...days.map(function (x) { return x.mins; }));
-  var total = days.reduce(function (s, x) { return s + x.mins; }, 0);
-  if (!total) {
-    return '<div class="empty">最近 7 天暂无学习时长记录<br>完成一次专注计时或手动记录时长后会在这里展示趋势</div>';
-  }
-  return svgLineChart(days.map(x=>({label:x.date,value:state.days[x.date]?.minutes})),{title:'每日学习时长',unit:' 分钟',area:true})+'<div class="today-mini-bars">' + days.map(function (x) {
-    var h = x.mins ? Math.max(6, Math.round(x.mins / max * 62)) : 3;
-    return '<div class="today-mini-bar' + (x.isToday ? ' is-today' : '') + '" title="' + x.date + ' · ' + x.mins + ' 分钟">' +
-      '<b>' + (x.mins || '') + '</b>' +
-      '<i style="height:' + h + 'px"></i>' +
-      '<small>' + (x.isToday ? '今天' : x.date.slice(5)) + '</small>' +
-    '</div>';
-  }).join('') + '</div><div class="help" style="margin-top:8px">近 7 天累计 ' + total + ' 分钟 · 日均 ' + Math.round(total / 7) + ' 分钟</div>';
+  const days=Array.from({length:7},(_,i)=>{
+    const label=shiftDay(today,i-6);
+    return {label,value:state.days[label]?.minutes};
+  });
+  const records=days.filter(d=>Number.isFinite(d.value));
+  if(!records.length)return '<div class="empty">最近 7 天暂无学习时长记录<br>完成一次专注计时或手动记录时长后会在这里展示趋势</div>';
+  const total=records.reduce((sum,d)=>sum+d.value,0);
+  return svgLineChart(days,{title:'每日学习时长',unit:' 分钟',area:true})+
+    '<div class="help">近 7 天累计 '+total+' 分钟 · 有记录日均 '+Math.round(total/records.length)+' 分钟</div>';
 }
 
 function renderToday() {
@@ -73,8 +64,8 @@ function renderToday() {
   var inputMinutes = ui.todayDraft.minutes ?? (d ? minutes : 30);
 
   var targetHtml = '';
-  if (state.settings.targetDate) {
-    var left = Math.ceil((parseday(state.settings.targetDate) - parseday(today)) / 86400000);
+  if (examDate(state.settings)) {
+    var left = Math.ceil((parseday(examDate(state.settings)) - parseday(today)) / 86400000);
     targetHtml = left >= 0
       ? '<span class="tag gold">距目标 ' + left + ' 天</span>'
       : '<span class="tag">目标日期已过</span>';
@@ -189,13 +180,13 @@ function renderToday() {
         '<div class="card-h"><h3>学习打卡</h3><span class="hint">时长 / 今日笔记</span></div>' +
         '<div class="mini-form">' +
           '<div class="seg" id="minSeg">' +
-            [15, 30, 45, 60, 90, 120].map(function (m) {
-              return '<button type="button" data-act="pick-min" data-min="' + m + '" class="' + (m === Number(inputMinutes) ? 'on' : '') + '">' + m + ' 分钟</button>';
+            [15, 30, 45, 60].map(function (m) {
+              return '<button type="button" data-act="pick-min" data-min="' + m + '">+' + m + ' 分</button>';
             }).join('') +
           '</div>' +
           '<div class="today-log-row">' +
             '<input type="number" id="logMinutes" min="0" max="1440" value="' + esc(inputMinutes) + '" placeholder="分钟">' +
-            '<button class="btn blue" data-act="save-log">保存时长</button>' +
+            '<button class="btn blue" data-act="save-log">保存总时长</button>' +
           '</div>' +
           '<label class="field"><b>今日笔记</b>' +
             '<textarea id="logNote" placeholder="今天学了什么？哪里卡住了？明天继续哪一节？">' + esc(note) + '</textarea>' +
@@ -227,7 +218,7 @@ export {
   renderToday, dailyQuote, nextEpisode
 };
 
-let reviewOffset=0,collapsed=false;
+let reviewOffset=0,collapsed=true;
 function dailyReview(today,mistakes=allMistakes(state)){
   const box=$('#dailyReview');
   const notes=[];

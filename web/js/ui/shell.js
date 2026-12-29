@@ -6,15 +6,15 @@ import { ui } from '../core/store.js';
 import { EXAM_SUBJECTS, examSubject } from '../core/config.js';
 import { expandExamNav, openNavGroupFor } from './sidebar.js';
 import { renderSide } from './side-summary.js';
-import { restoreDrafts } from '../features/drafts.js';
+import { restoreDrafts,draftHints } from '../features/drafts.js';
 import { renderToday } from '../views/today.js';
 import { renderAnki } from '../views/anki.js';
 import { renderHealth } from '../views/health.js';
 import { renderCourses, renderExam } from '../views/courses.js';
-import { renderAlgo } from '../views/algo.js';
+import { renderAlgo } from '../views/algo/index.js';
 import { renderRecords } from '../views/records.js';
 import { renderLibrary } from '../views/library.js';
-import { renderWeRead } from '../views/weread.js';
+import { renderWeRead } from '../views/weread/index.js';
 import { renderSettings } from '../views/settings.js';
 import { renderObsidian } from '../features/obsidian/view.js';
 import { renderPlan } from '../views/plan.js';
@@ -73,37 +73,49 @@ function render() {
     else a.removeAttribute('aria-current');
   });
   if (view === 'exam' && prevView !== 'exam') expandExamNav();
-  openNavGroupFor(view);
+  const nav=view==='annual'?'analytics':view;
+  openNavGroupFor(nav);
   $$('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'view-' + view); });
   var examId = view === 'exam' ? currentExamSubject() : '';
   $$('#nav a').forEach(function (a) {
     if (a.getAttribute('data-nav') === 'exam') {
       a.classList.toggle('on', view === 'exam' && a.getAttribute('data-subject') === examId);
     } else {
-      a.classList.toggle('on', a.getAttribute('data-nav') === view);
+      a.classList.toggle('on', a.getAttribute('data-nav') === nav);
     }
   });
   var parent = $('#examNav .nav-parent');
   if (parent) parent.classList.toggle('on', view === 'exam');
   updateTopbar(view, examId);
 
-  if (view === 'today') renderToday();
-  else if (view === 'courses') renderCourses();
-  else if (view === 'exam') renderExam();
-  else if (view === 'algo') renderAlgo();
-  else if (view === 'records') renderRecords();
-  else if (view === 'anki') renderAnki();
-  else if (view === 'health') renderHealth();
-  else if (view === 'library') renderLibrary();
-  else if (view === 'weread') renderWeRead();
-  else if (view === 'obsidian') renderObsidian();
-  else if (view === 'plan') renderPlan();
-  else if (view === 'mistakes') renderMistakes();
-  else if (view === 'analytics') renderAnalytics();
-  else if (view === 'annual') renderAnnual();
-  else renderSettings();
-
-  renderSide();
+  try {
+    if (view === 'today') renderToday();
+    else if (view === 'courses') renderCourses();
+    else if (view === 'exam') renderExam();
+    else if (view === 'algo') renderAlgo();
+    else if (view === 'records') renderRecords();
+    else if (view === 'anki') renderAnki();
+    else if (view === 'health') renderHealth();
+    else if (view === 'library') renderLibrary();
+    else if (view === 'weread') renderWeRead();
+    else if (view === 'obsidian') renderObsidian();
+    else if (view === 'plan') renderPlan();
+    else if (view === 'mistakes') renderMistakes();
+    else if (view === 'analytics') renderAnalytics();
+    else if (view === 'annual') renderAnnual();
+    else renderSettings();
+    draftHints();
+  } catch (error) {
+    const root=$('#view-'+view);
+    root.innerHTML='<section class="card" role="alert"><h2>当前页面加载遇到异常</h2>'+
+      '<p>可以重试，或先去设置保存一份完整备份。</p><div class="plan-actions">'+
+      '<button class="btn primary" type="button">重新加载本页</button>'+
+      '<a class="btn" href="#/today">返回今日学习</a><a class="btn" href="#/settings">前往设置导出备份</a></div>'+
+      '<details><summary>异常详情</summary><p></p></details></section>';
+    root.querySelector('details p').textContent=VIEW_TITLES[view]+' · '+(error instanceof TypeError?'数据格式异常':'页面渲染失败');
+    root.querySelector('button').onclick=render;
+  }
+  try{renderSide();}catch{ $('#sideSummary').textContent='暂时无法汇总学习进度'; }
 }
 
 function viewFromHash() {

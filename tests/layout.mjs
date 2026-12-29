@@ -1,6 +1,6 @@
-// V18.1 阶段 5：半屏课程卡原始场景布局矩阵。
+// V24 P2：半屏课程卡原始场景布局矩阵。
 // 在本地内存数据库 + 本机 Chrome/Edge 运行，不访问线上、不读真实学习记录。
-// 覆盖 20 个视口宽度、侧栏展开/收起、手机导航、明暗主题、OS 缩放(deviceScaleFactor)
+// 覆盖 21 个视口宽度、侧栏展开/收起、手机导航、明暗主题、OS 缩放(deviceScaleFactor)
 // 与浏览器缩放(等效 CSS 视口缩小)，并对按钮矩形做重叠/越界检测，输出分类截图与 JSON 报告。
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
@@ -31,10 +31,10 @@ const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Pro
 assert.ok(chrome, '未找到本机 Chrome 或 Edge');
 const browser = await chromium.launch({ executablePath: chrome, headless: true });
 
-const outDir = path.resolve('tests/screenshots/v181-layout');
+const outDir = path.resolve('dist/screenshots/layout');
 const shotDirs = { desktop: path.join(outDir, '侧栏展开'), collapsed: path.join(outDir, '侧栏收起'), mobile: path.join(outDir, '手机导航'), zoom: path.join(outDir, '缩放'), dark: path.join(outDir, '深色主题') };
 for (const d of Object.values(shotDirs)) fs.mkdirSync(d, { recursive: true });
-const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'study-v181-layout-'));
+const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'study-layout-'));
 
 const LONG_TITLE = 'Python+FastAPI+LangGraph多Agent搭建企业级AI应用';
 const EPISODES = Array.from({ length: 193 }, (_, i) => ({ id: 'ep-' + i, title: '第' + String(i + 1).padStart(3, '0') + '讲 章节内容', done: false }));
@@ -55,8 +55,8 @@ const seed = await realFetch(origin + '/api/study', {
 });
 assert.equal(seed.status, 200, '种子数据写入失败 ' + (await seed.text()));
 
-// 20 个宽度矩阵：覆盖手机、半屏、平板、桌面宽屏；含 820/821 响应式断点两侧。
-const widths = [320, 360, 390, 414, 480, 520, 560, 600, 640, 720, 768, 820, 821, 900, 960, 1024, 1100, 1280, 1366, 1920];
+// 21 个宽度矩阵：覆盖手机、半屏、平板、桌面宽屏；含 820/821 响应式断点两侧。
+const widths = [320, 360, 375, 390, 414, 480, 520, 560, 600, 640, 720, 768, 820, 821, 900, 960, 1024, 1100, 1280, 1366, 1920];
 const results = [];
 const failures = [];
 
@@ -167,7 +167,7 @@ async function runCase(cfg) {
 }
 
 try {
-  // 主矩阵：20 个宽度，侧栏展开原始场景（<=820 为手机/平板导航），浅色主题。
+  // 主矩阵：21 个宽度，侧栏展开原始场景（<=820 为手机/平板导航），浅色主题。
   for (const w of widths) await runCase({ width: w, theme: 'light' });
   // 侧栏收起/展开对照（桌面半屏宽度为关键原始场景）。
   for (const w of [821, 900, 960, 1024, 1280, 1366]) await runCase({ width: w, theme: 'light', collapsed: true, shot: w === 960 });
@@ -196,7 +196,7 @@ try {
   fs.writeFileSync(path.join(outDir, 'layout-matrix.json'), JSON.stringify(report, null, 2));
   assert.equal(failures.length, 0, '布局矩阵存在 ' + failures.length + ' 个失败场景：' + JSON.stringify(failures.slice(0, 5)));
   assert.equal(errors.length, 0, '存在未捕获异常：' + errors.slice(0, 3).join(' || '));
-  console.log('\nV18.1 布局矩阵：' + results.length + ' 个场景通过；截图与报告 tests/screenshots/v181-layout/');
+  console.log('\nV24 布局矩阵：' + results.length + ' 个场景通过；截图与报告 dist/screenshots/layout/');
 } finally {
   await browser.close();
   server.close();

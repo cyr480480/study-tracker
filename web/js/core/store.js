@@ -228,6 +228,7 @@ function save(next, recovery) {
     if(data.archivedYears)validateData(data);
     data.updatedAt = nowMs();
     var json = JSON.stringify(data);
+    checkSize(json);
     const previous=storageStatus.snapshot,raw=storageStatus.raw;
     writeRaw(json,()=>{
       storageStatus.raw=raw;
@@ -281,6 +282,7 @@ export async function readyStorage(){
     storageStatus.failed=false;
     replaceState(load());
     storageStatus.snapshot=JSON.stringify(state);
+    checkSize(storageStatus.snapshot);
   }
 }
 replaceState(load());
@@ -291,3 +293,15 @@ export {
   migrateCourseToFlat, normalize, save, dayRec,
   replaceState
 };
+
+let dismissedSize=false;
+export function warnSize(){
+  const box=document.getElementById('storageWarning');
+  if(!box||dismissedSize)return;
+  box.hidden=false;
+  document.getElementById('dismissStorage').onclick=()=>{dismissedSize=true;box.hidden=true;};
+}
+function checkSize(json){
+  if(json.length>=1500000&&new Blob([json]).size>=4500000)warnSize();
+}
+checkSize(storageStatus.snapshot);

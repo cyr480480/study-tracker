@@ -13,7 +13,22 @@ function current(name,id) {
   if (id) return findEpisode(id)?.ep.note || '';
   return state.days[todayStr()]?.[name] ?? (name==='minutes'?0:'');
 }
+const fresh=new Set();
+export function hasFreshDraft(){return fresh.size>0;}
+export function draftHints(){
+  for(const b of document.querySelectorAll('[data-act="save-note"],[data-act="save-ep-note"]')){
+    let hint=b.nextElementSibling;
+    if(!hint?.matches('.draft-hint')){
+      hint=document.createElement('small');
+      hint.className='draft-hint';
+      hint.textContent='有未保存修改 · Ctrl+Enter 保存';
+      b.after(hint);
+    }
+    hint.hidden=!drafts[fieldKey('note',b.dataset.id)];
+  }
+}
 function indicator() {
+  draftHints();
   const label=document.getElementById('draftStatus');
   label.hidden=!Object.keys(drafts).length && !failed;
   label.textContent=failed?'草稿未能写入本机，请复制内容后备份':'本机草稿 '+Object.keys(drafts).length+' 条 · 未同步';
@@ -27,6 +42,7 @@ export function restoreDrafts() {
   ui.todayDraft={date:todayStr()};
   ui.noteDrafts=Object.create(null);
   for(const [k,d] of Object.entries(drafts)) {
+    if(typeof d?.text!=='string'&&typeof d?.text!=='number')continue;
     if(k.startsWith('ep/')) ui.noteDrafts[k.slice(3)]=d.text;
     else if(k.startsWith(todayStr()+'/')) ui.todayDraft[k.split('/')[1]]=d.text;
   }
@@ -37,9 +53,11 @@ export function remember(name,text,id) {
   const base=drafts[k]?.base ?? current(name,id);
   if(String(text)===String(current(name,id))) delete drafts[k];
   else drafts[k]={base,text};
+  if(drafts[k])fresh.add(k);else fresh.delete(k);
   persist();
 }
 function remove(k) {
+  fresh.delete(k);
   delete drafts[k];
   if(k.startsWith('ep/')) delete ui.noteDrafts[k.slice(3)];
   else if(k.startsWith(todayStr()+'/')) delete ui.todayDraft[k.split('/')[1]];

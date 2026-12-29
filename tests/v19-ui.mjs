@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, mockWeRead, LONG_TITLE } from './v19-fixture.mjs';
 
-const respDir = path.resolve(process.argv[2] || 'dist/screenshots/responsive');
+const respDir = path.resolve(process.argv[2] || 'dist/screenshots');
 const reportOut = path.resolve(process.argv[3] || 'dist/screenshots/v19-ui-report.json');
 fs.mkdirSync(respDir, { recursive: true });
 fs.mkdirSync(path.dirname(reportOut), { recursive: true });

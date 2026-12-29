@@ -1,3 +1,4 @@
+import {loadChunk} from '../core/chunk.js';
 /* 算法错题导出到 Anki：浏览器内生成卡片 HTML 与 JSON，配套 genanki 脚本转成 .apkg。
    选项：无个人解析时可按需补充 Hot 100 内置题解；可关闭 Java 代码 / 错因；导出前可预览卡片。 */
 import { $, esc, todayStr, toast } from '../core/util.js';
@@ -7,7 +8,7 @@ import { hotForProblem, stripJavaCode } from '../core/anki-utils.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { loadLessons, lessonDocs } from '../views/hot-lesson.js';
 import { due } from './training.js';
-import { openModal, closeModal } from '../ui/modal.js';
+import { openModal } from '../ui/modal.js';
 import { download } from './backup.js';
 const RECENT_KEY='study-tracker/anki-recent-exports';
 function recentExports(){try{return JSON.parse(localStorage.getItem(RECENT_KEY)||'[]').filter(x=>x&&typeof x==='object').slice(0,5);}catch{return [];}}
@@ -208,17 +209,17 @@ export function openAnkiExport() {
       '<div class="anki-preview" id="ankiPreview"></div>' +
       '<div class="anki-direct card" id="ankiDirect">' +
         '<div class="card-h"><h3>浏览器直接生成 .apkg</h3><span class="hint" id="ankiEstimate">预计 ' + curList().filter(p => chosen.has(p.id)).length + ' 张卡片</span></div>' +
-        '<div class="plan-actions"><button type="button" class="btn primary" id="ankiApkgBtn">直接下载 APKG</button><button type="button" class="btn" id="ankiJsonBtn">下载备用 JSON</button><button type="button" class="btn ghost" id="ankiCancelBtn" hidden>取消导出</button></div>' +
+        '<div class="plan-actions"><button type="button" class="btn primary" id="ankiApkgBtn">直接下载 APKG</button><button type="button" class="btn ghost" id="ankiCancelBtn" hidden>取消导出</button></div>' +
         '<div id="ankiProgress" hidden><div class="pill-bar"><i id="ankiProgressBar" style="width:0%"></i></div><span class="hint" id="ankiProgressText"></span></div>' +
         '<div id="ankiError" class="wr-error-line" role="alert" hidden></div>' +
         '<div id="ankiRecent">' + recentHtml() + '</div>' +
         '<p class="help">浏览器本地生成与 Python genanki 相同 DECK_ID / MODEL_ID / GUID 的卡包，不发送题目到第三方服务器；手机和电脑都可直接下载。重复导入同一道题会更新原卡片，保留已有复习间隔与作答历史。没有网络时仍可用备用 JSON + genanki 脚本。</p>' +
       '</div>' +
-      '<ol class="help anki-steps">' +
-        '<li>点「下载错题 JSON」，保存到本机（默认在「下载」文件夹）。</li>' +
+      '<details><summary>离线备用方案（JSON + 本机脚本）</summary><button type="button" class="btn" id="ankiJsonBtn">下载备用 JSON</button><ol class="help anki-steps">' +
+        '<li>点「下载备用 JSON」，保存到本机（默认在「下载」文件夹）。</li>' +
         '<li>双击 <code>配套工具\\Anki同步\\导出错题到Anki.bat</code>，用 genanki 生成 <code>学习打卡错题-日期.apkg</code>；也可以把 JSON 拖到 bat 上。</li>' +
         '<li>在 Anki 里选「文件 → 导入」选中 .apkg。重复导入会按题目更新卡片。</li>' +
-      '</ol>' +
+      '</ol></details>' +
     '</div>';
   }
 
@@ -350,7 +351,7 @@ export function openAnkiExport() {
       if (err) { err.hidden = true; err.textContent = ''; }
       apkgBtn.disabled = true; apkgBtn.textContent = '正在生成…'; if (cancelBtn) cancelBtn.hidden = false; if (prog) prog.hidden = false;
       try {
-        const { buildApkg } = await import('./anki-package/builder.js');
+        const { buildApkg } = await loadChunk(import('./anki-package/builder.js'));
         const out = await buildApkg(ready.payload.problems, {
           onProgress: ({ done, total }) => { if (bar) bar.style.width = Math.round(done * 100 / total) + '%'; if (txt) txt.textContent = '已生成 ' + done + ' / ' + total + ' 张卡片'; },
           shouldCancel: () => cancelFlag
@@ -380,28 +381,7 @@ export function openAnkiExport() {
   openModal({
     title: '导出错题到 Anki',
     body: body(),
-    okText: '下载错题 JSON',
-    onOk: function () {
-      const picked = curList().filter(p => chosen.has(p.id));
-      if (!picked.length) {
-        toast('请至少选择一道题', 'err');
-        return false;
-      }
-      const opts = readOptions();
-      (async () => {
-        let hotDocs = {};
-        if (opts.builtin) {
-          try { hotDocs = await prepareHotDocs(picked); }
-          catch (_e) { toast('内置题解加载失败，请检查网络后重试', 'err'); return; }
-        }
-        const payload = buildAnkiExport(picked, opts, hotDocs);
-        if (!download('学习打卡-错题-' + todayStr() + '.json', JSON.stringify(payload, null, 2), 'application/json')) return;
-        const builtinUsed = picked.filter(p => opts.builtin && hotFor(p) && (!p.analysis || !p.statement)).length;
-        toast('已下载 ' + picked.length + ' 道题' + (builtinUsed ? '（' + builtinUsed + ' 道补充了内置题解）' : '') + '；运行「导出错题到Anki.bat」生成卡包', 'ok');
-        closeModal();
-      })();
-      return false;
-    }
+    foot:'<button class="btn" data-act="close-modal">关闭</button>'
   });
   bind();
 }

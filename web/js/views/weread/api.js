@@ -1,3 +1,4 @@
+import {remoteRead,invalidate} from '../../core/remote-cache.js';
 import { dstr, hhmm, $ } from '../../core/util.js';
 import { observeReading } from '../../core/reading-trend.js';
 import { ui } from '../../core/store.js';
@@ -6,7 +7,7 @@ import { updateReadingProgress } from './detail.js';
 import { askConfirm } from '../../ui/modal.js';
 
 var s = {
-  loaded: false, loading: false, error: '', connectError: '', pendingKey: '',
+  loaded: false, loading: false, error: '', connectError: '',
   connected: false, books: null, articles: false, month: null, stats: null,
   refreshedAt: 0, keyHint: '', stale: false, authExpired: false, serverError: '',
   loadedAt: 0, query: '', filter: '全部', limit: 20, list: false, autoRan: false,
@@ -16,7 +17,8 @@ var s = {
 async function readingApi(path, body) {
   var res, data;
   try {
-    res = await fetch('/api/weread' + (path || ''), {
+    if(body||path?.includes('fresh=1'))invalidate('weread');
+    res = !path&&!body?await remoteRead('/api/weread'):await fetch('/api/weread' + (path || ''), {
       method: body ? 'POST' : 'GET',
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
@@ -66,7 +68,7 @@ function resetReading() {
   s.connected = false; s.books = null; s.month = null; s.stats = null; s.articles = false;
   s.refreshedAt = 0; s.keyHint = ''; s.stale = false; s.authExpired = false;
   s.serverError = ''; s.autoRan = false; s.query = ''; s.filter = '全部'; s.limit = 20;
-  s.connectError = ''; s.pendingKey = '';
+  s.connectError = '';
 }
 
 function autoFetchProgress() {
@@ -118,20 +120,18 @@ async function fetchReadingProgress(state, b, fresh) {
 async function connectReading() {
   if (s.loading) return;
   var input = $('#wrKey');
-  var key = (input ? input.value : s.pendingKey || '').trim();
+  var key = (input ? input.value : '').trim();
   if (!/^wrk-[A-Za-z0-9_-]{4,200}$/.test(key)) {
-    s.pendingKey = key;
     s.connectError = '请粘贴以 wrk- 开头的微信读书 API Key。';
     paintWeRead();
     var box = $('#wrKey');
     if (box) box.focus();
     return;
   }
-  s.loading = true; s.connectError = ''; s.pendingKey = key; s.error = '';
+  s.loading = true; s.connectError = ''; s.error = '';
   paintWeRead();
   try {
     var data = await readingApi('', { action: 'connect', key: key });
-    s.pendingKey = '';
     s.authExpired = false; s.stale = false; s.serverError = '';
     s.autoRan = false;
     s.query = ''; s.filter = '全部'; s.limit = 20;
@@ -175,3 +175,4 @@ function disconnectReading() {
 }
 
 export { s, readingApi, fetchReadingProgress, readingStamp, loadSnapshot, connectReading, refreshReading, disconnectReading };
+window.addEventListener('study-account-changed',()=>{resetReading();s.loaded=false;s.loadedAt=0;});

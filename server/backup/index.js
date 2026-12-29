@@ -4,7 +4,7 @@ import { bsReadInput, bsParts } from './transport.js';
 import { bsPrepareRestore } from './prepare.js';
 import { bsRestoreErrorReply } from './state-machine.js';
 import { backupRestore } from './restore.js';
-import { backupExport } from './export.js';
+import { backupExport, backupSummary } from './export.js';
 
 async function backupPreview(req,db,user,url,env){
   if(req.method!=='POST')return reply({error:'method'},405);
@@ -54,6 +54,7 @@ async function backupRequest(req,env,user,url){
   if(path==='/api/backup'){
     const hdr=req.headers.get('X-Study-Account');
     if(hdr!==null&&hdr!==''&&hdr!==user&&hdr!==encodeURIComponent(user))return reply({error:'account'},403);
+    if(req.method==='GET'&&url.searchParams.get('summary')==='1')return backupSummary(env.DB,user);
     if(req.method==='GET')return backupExport(env.DB,user,env);
     if(req.method==='POST')return backupRestore(req,env.DB,user,url,env);
   }

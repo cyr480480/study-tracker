@@ -5,7 +5,7 @@ import {state,ui,save} from '../core/store.js';
 import {esc,todayStr,toast} from '../core/util.js';
 import {ALGO_HOT100} from '../core/algo-hot100.js';
 import {openModal,closeModal} from '../ui/modal.js';
-import {hotMatch,addHotProblem,recordSolve,renderAlgo} from '../views/algo.js';
+import {hotMatch,addHotProblem,recordSolve,renderAlgo} from '../views/algo/index.js';
 import {renderSide} from '../ui/side-summary.js';
 
 export function nextReview(p){return problemSchedule(p,state).dueDay;}

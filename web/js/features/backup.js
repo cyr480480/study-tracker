@@ -6,7 +6,7 @@ import { KEY, BACKUP_KEY, PLATFORM_TAGS, DIFF_MAP, ALGO_PLATFORM_MAP, ALGO_STATU
 import { $, esc, toast, pad2, nowMs, todayStr, dstr, fmtCn, beijingParts } from '../core/util.js';
 import { state, ui, save, normalize, storageStatus } from '../core/store.js';
 import { globalStats, courseStats, streak, longestStreak, totalMinutes, totalStudyDays, dayHasContent } from '../core/stats.js';
-import { algoStats, historicalProblem, problemNotesText } from '../views/algo.js';
+import { algoStats, historicalProblem, problemNotesText } from '../views/algo/index.js';
 import { openModal, askConfirm, closeModal } from '../ui/modal.js';
 import { render } from '../ui/shell.js';
 import { renderSettings } from '../views/settings.js';
@@ -31,7 +31,7 @@ function updateBackupLabel() {
   try{last=Number(localStorage.getItem(KEY+'/full-zip'));}catch{/* 禁用存储 */}
   const days=Math.floor((Date.now()-last)/86400000);
   if(last&&days>14&&(state.courses.length||state.algo.problems.length||Object.keys(state.days).length||state.mistakes?.length)){
-    box.innerHTML='<button type="button" class="btn sm ghost" id="fullBackupReminder">距完整备份已 '+days+' 天</button>';
+    box.innerHTML='<button type="button" class="btn sm ghost" id="fullBackupReminder" data-act="full-backup">距完整备份已 '+days+' 天</button>';
     box.title='下载完整 ZIP 备份';
     return;
   }

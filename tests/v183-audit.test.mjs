@@ -5,8 +5,8 @@ import {fixture} from './db.mjs';
 import {baseState,client} from './v182-helpers.mjs';
 import worker from '../dist/server/index.js';
 
-test('不同授权拒绝恢复，同授权并发版本变化整批回滚',()=>import('../audit.mjs'));
-test('125 项冲突均可选择并提交',()=>import('../conflicts.mjs'));
+test('不同授权拒绝恢复，同授权并发版本变化整批回滚',()=>import('./helpers/audit.mjs'));
+test('125 项冲突均可选择并提交',()=>import('./helpers/conflicts.mjs'));
 test('超过 32 MiB 的历史数据分块暂停、续传、校验、提交和任务查询',async()=>{
  const env=fixture(),c=client(env);
  await c.putStudy('s',baseState());

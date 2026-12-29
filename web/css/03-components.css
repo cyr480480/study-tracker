@@ -151,3 +151,28 @@ a.stat:hover{border-color:var(--java-line)}
 :is(#garminConfig,#ankiSyncDialog) a{text-decoration:underline}
 :is(#garminConfig,#ankiSyncDialog):not([open]){display:none}
 
+
+[data-attachment]{display:block;max-width:100%;max-height:360px;cursor:zoom-in}
+.image-viewer{padding:0;border:0;background:var(--card)}
+.image-viewer::backdrop{background:rgb(0 0 0 / .8)}
+.image-viewer img{max-width:92vw;max-height:90vh;display:block}
+.cloze,.ts-link{font:inherit;color:var(--text);background:var(--card-2);border:1px solid var(--line-2);border-radius:6px;padding:4px 8px;min-height:36px;min-width:36px;max-width:100%;overflow-wrap:anywhere}
+.cloze[aria-expanded=false] .cloze-ans,.cloze[aria-expanded=true] .cloze-mask{display:none}
+
+.chart{margin:12px 0;max-width:100%;min-width:0;color:var(--text);font-size:13px}
+.chart-scroll,.heat-wrap{overflow-x:auto;max-width:100%}
+.chart svg{min-width:var(--chart-width);display:block;width:100%;max-height:220px;fill:var(--text);font:13px system-ui}
+.chart figcaption{font-weight:600}
+.chart span{display:inline-flex;align-items:center;gap:5px;margin-right:8px}
+.chart span i{width:10px;height:10px;border-radius:3px}
+.chart-tip{position:fixed;z-index:2000;pointer-events:none;background:var(--card);color:var(--text);padding:6px 10px;border:1px solid var(--line-2);border-radius:8px;max-width:90vw}
+.chart [data-point]:focus{outline:2px solid var(--text)}
+@media print{.chart svg{min-width:0}.chart-tip{display:none}}
+
+.action-menu{max-width:100%;min-width:0}
+.action-menu>div,.analysis-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
+.action-menu>summary{list-style:none}
+#quickCommands[hidden]{display:none}
+.draft-hint{color:var(--muted);margin-inline-start:8px}
+#storageWarning,#updateSite{position:fixed;inset:12px 12px auto;margin:auto;max-width:560px;z-index:3000;background:var(--card);color:var(--text);border:1px solid var(--line-2);padding:12px;border-radius:12px}
+[data-chart-day],summary{cursor:pointer}

@@ -77,6 +77,7 @@ banner.setAttribute('role','status');
 banner.textContent='离线模式 · 修改保存在本机，联网后自动合并同步';
 function network(){banner.hidden=navigator.onLine&&!document.documentElement.dataset.offline;}
 window.addEventListener('offline',network);
+window.addEventListener('study-connected',network);
 window.addEventListener('online',()=>{delete document.documentElement.dataset.offline;network();});
 document.querySelector('main')?.prepend(banner);
 network();
@@ -91,3 +92,20 @@ clipRoute();window.addEventListener('hashchange',clipRoute);
 });
 
 bindChartTooltip(document);
+
+function showUpdate(){
+  if(document.getElementById('updateSite'))return;
+  const note=document.createElement('aside');
+  note.id='updateSite';
+  note.className='card';
+  note.setAttribute('role','alert');
+  note.innerHTML='站点已更新到新版本，点击刷新即可恢复。 <button type="button" class="btn primary">刷新</button>';
+  note.querySelector('button').onclick=()=>location.reload();
+  document.body.append(note);
+}
+window.addEventListener('study-chunk-error',showUpdate);
+window.addEventListener('unhandledrejection',event=>{
+  if(/dynamically imported module|module script|chunk-.*\.js/i.test(event.reason?.message)){
+    event.preventDefault();showUpdate();
+  }
+});

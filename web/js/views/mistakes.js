@@ -1,3 +1,4 @@
+import {loadChunk} from '../core/chunk.js';
 import {morph} from '../ui/morph.js';
 import {svgStackedBar} from '../core/charts.js';
 import {linkedHtml} from '../features/links.js';
@@ -94,8 +95,8 @@ function renderMistakes(filterOnly = false){
     return;
   }
   el.innerHTML=`<div class="page-head"><div><h1>错题中心</h1><div class="sub">统一管理各科错题、错因、复习历史与 FSRS 状态；算法题与「算法刷题」共用同一份记录。</div></div>
-    ${loadPanel(records)}${stats.due>30?'<button class="btn" id="rescueQueue">积压较多 · 高回忆率优先</button>':''}
     <div class="head-actions"><button class="btn primary" id="msQueue">开始今日复习（${dueList(records).length} 道）</button><button class="btn" data-ai-copy>复制 AI 诊断提示词</button><button class="btn" id="msExport">导出 Markdown</button><button class="btn" id="msRandom">随机抽题</button><button class="btn primary" id="msAdd">+ 添加错题</button></div></div>
+    ${loadPanel(records)}${stats.due>30?'<button class="btn" id="rescueQueue">积压较多 · 高回忆率优先</button>':''}
     <p class="help">从明天起，未来 7 天有 ${dates.filter(day=>day<=week).length} 道到期，30 天内共 ${dates.length} 道。已暂停 ${records.filter(m=>m.fsrs?.paused).length} 道。</p>
     <div class="stat-grid">
       <div class="stat"><div class="k">全部错题</div><div class="v">${stats.total}<small>道</small></div><div class="s">已归档 ${stats.archived} 道不参与复习</div></div>
@@ -108,7 +109,8 @@ function renderMistakes(filterOnly = false){
       <div><b>薄弱知识点</b>${stats.weakTopics.length?stats.weakTopics.map(([t,n])=>`<span class="ms-bar blue"><i style="width:${Math.min(100,n*12)}%"></i><em>${esc(t)}</em><b>${n}</b></span>`).join(''):'<p class="help">暂无知识点记录。</p>'}</div></div></section>
     ${filtersHtml()}
     <div class="ms-batch"><label><input type="checkbox" id="msAll" ${pageItems.length&&pageItems.every(m=>ms.selected.has(m.id))?'checked':''}> 全选本页</label>
-      <span class="hint">已选 ${ms.selected.size} 道</span>
+      <span class="hint">${ms.selected.size?'已选 '+ms.selected.size+' 道':'勾选错题后可批量操作'}</span>
+      ${ms.selected.size?`
       <button class="btn sm ghost" data-ms-batch="favorite">收藏</button>
       <button class="btn sm ghost" data-ms-batch="mastered">标记掌握</button>
       <button class="btn sm ghost" data-ms-batch="pause">暂停复习</button>
@@ -117,7 +119,7 @@ function renderMistakes(filterOnly = false){
       <button class="btn sm ghost" data-ms-batch="archive">归档</button>
       <button class="btn sm ghost" data-ms-batch="delete">删除自定义错题</button>
       <button class="btn sm blue" data-ms-batch="anki">预览并导出 Anki</button>
-      <button class="btn sm ghost" data-ms-batch="export">导出所选 Markdown</button>
+      <button class="btn sm ghost" data-ms-batch="export">导出所选 Markdown</button>`:''}
     </div>
     <div id="msResults">${results}</div>`;
 }
@@ -262,7 +264,7 @@ async function previewCards(ids){
   btn.onclick=async()=>{
     btn.disabled=true;
     try{
-      const {buildApkg}=await import('../features/anki-package/builder.js');
+      const {buildApkg}=await loadChunk(import('../features/anki-package/builder.js'));
       const result=await buildApkg(cards,{shouldCancel:()=>!btn.isConnected,onProgress:p=>{btn.textContent=p.done+' / '+p.total;}});
       if(result.count!==cards.length)throw new Error('存在无效卡片，请检查题目');
       if(!btn.isConnected)return;
@@ -314,7 +316,7 @@ document.getElementById('view-mistakes').addEventListener('change',e=>{
   const map={msSubject:'subject',msStatus:'status',msReason:'reason',msDiff:'difficulty',msChapter:'chapter',msTag:'tag'};
   if(map[t.id]){ms[map[t.id]]=t.value;ms.page=1;renderMistakes();}
 });
-document.addEventListener('click',e=>{
+for(const root of document.querySelectorAll('#view-mistakes,#modal'))root.addEventListener('click',e=>{
   if(e.target.closest('#msQueue,#rescueQueue')){
     const ids=dueList(all(),e.target.id==='rescueQueue');
     if(!ids.length)return toast('今天没有待复习的错题');

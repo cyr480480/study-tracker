@@ -1,7 +1,8 @@
+import {remoteRead} from '../core/remote-cache.js';
 import {morph} from '../ui/morph.js';
 import {ankiAnalysis} from '../core/analytics.js';
 /* =========================================================
- * 学习记录页：周报趋势、热力图、日期定位与筛选时间线
+ * 学习记录页：累计统计、热力图、日期定位与筛选时间线
  * =======================================================*/
 import { $, esc, dstr, fmtCn, weekdayCn, parseday, todayStr } from '../core/util.js';
 import { icon } from '../core/icons.js';
@@ -9,8 +10,7 @@ import { withArchives } from '../core/archives.js';
 let state;
 import { state as hotState, ui } from '../core/store.js';
 import { streak, totalMinutes } from '../core/stats.js';
-import { historicalProblem } from './algo.js';
-import { report } from '../features/report.js';
+import { historicalProblem } from './algo/index.js';
 import { openDay } from '../ui/modal.js';
 
 var recFilter = { query: '', date: '' };
@@ -151,9 +151,8 @@ function renderRecords(filterOnly = false) {
   $('#view-records').innerHTML =
     '<div class="page-head"><div><h1>学习记录</h1>' +
     '<div class="sub">每一天的足迹，点热力图上的格子或选择日期可以补记与回顾</div></div>' +
-    '<div class="head-actions"><button class="btn" data-act="export-md">导出 Markdown</button></div></div>' +
+    '<div class="head-actions"><a class="btn ghost" href="#/analytics">学习分析与周报 ↗</a><button class="btn" data-act="export-md">导出 Markdown</button></div></div>' +
 
-    report() +
     '<div class="sum-grid">' +
       '<div class="stat green"><div class="k">累计学习天数</div><div class="v">' + activeDays + '<small>天</small></div><div class="s">有课时、刷题或时长的天数</div></div>' +
       '<div class="stat gold"><div class="k">累计学习时长</div><div class="v">' + (mins >= 60 ? (mins / 60).toFixed(1) : mins) + '<small>' + (mins >= 60 ? '小时' : '分钟') + '</small></div><div class="s">共 ' + mins + ' 分钟</div></div>' +
@@ -164,6 +163,7 @@ function renderRecords(filterOnly = false) {
     '<div class="card" style="margin-bottom:16px">' +
       '<div class="card-h"><h3>学习热力图</h3><span class="hint">点击日期查看或补记</span></div>' +
       '<div class="plan-actions"><select id="heatYear" aria-label="热力图年份"><option value="">最近 52 周</option>'+[...new Set([today,...Object.keys(state.days),...(ankiDays?.keys()||[])].map(k=>k.slice(0,4)))].sort().reverse().map(y=>'<option '+(heatYear===y?'selected':'')+'>'+esc(y)+'</option>').join('')+'</select><select id="heatMode" aria-label="热力图维度">'+Object.entries({minutes:'学习时长',episodes:'完成课时',problems:'算法刷题',anki:'Anki 作答'}).map(([v,name])=>'<option value="'+v+'" '+(heatMode===v?'selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
+      (heatMode==='anki'&&ankiDays===null?'<p>暂时无法读取 Anki 作答。<button class="btn sm" id="retryHeat">重试</button></p>':'')+
       '<div class="heat-wrap">' + heatHtml + '</div>' +
       '<div class="heat-legend"><span>少</span><span class="cell"></span><span class="cell l1"></span><span class="cell l2"></span><span class="cell l3"></span><span class="cell l4"></span><span>多</span></div>' +
     '</div>' +
@@ -209,8 +209,12 @@ document.getElementById('view-records').addEventListener('change',async e=>{
   if(e.target.id==='heatYear')heatYear=e.target.value;
   else heatMode=e.target.value;
   if(heatMode==='anki'&&(!ankiDays||e.target.id==='heatMode')){
-    try{const data=await (await fetch('/api/anki',{cache:'no-store'})).json();ankiDays=new Map(ankiAnalysis(data).days||[]);}
+    try{const data=await (await remoteRead('/api/anki')).json();ankiDays=new Map(ankiAnalysis(data).days||[]);}
     catch{ankiDays=null;}
   }
   renderRecords();
 });
+document.getElementById('view-records').addEventListener('click',e=>{
+  if(e.target.id==='retryHeat')$('#heatMode').dispatchEvent(new Event('change',{bubbles:true}));
+});
+window.addEventListener('study-account-changed',()=>{ankiDays=undefined;});

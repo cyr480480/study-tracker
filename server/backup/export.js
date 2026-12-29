@@ -1,6 +1,6 @@
 import { bsSha256, backupInflate } from './codec.js';
 import { bsSanitizeState, bsSliceExport } from './slices.js';
-import { base64 } from '../attachments.js';
+import { base64, quota } from '../attachments.js';
 import { wrAccount } from '../../weread.js';
 import { bsBinding } from './reading.js';
 import { reply } from '../http.js';
@@ -105,6 +105,38 @@ async function backupExport(db,user,env){
   const connection=await db.prepare('SELECT scope_mode FROM baidu_accounts WHERE account=?').bind(user).first();
   out.baidu={connected:!!connection,mode:connection?.scope_mode};
   return reply(out);
+}
+
+// 单条查询保证各计数来自同一快照，只返回标量。附件按元数据计量。
+export async function backupSummary(db,user){
+  const stats=await db.prepare(`
+    WITH owner AS (SELECT ? AS account),
+    wr AS (SELECT account,conn_id,json_array_length(payload,'$.books') AS books,
+      length(CAST(payload AS BLOB)) AS bytes FROM weread_accounts JOIN owner USING(account))
+    SELECT revision, updated_at, length(s.payload) AS bytes, a.collected,
+      (SELECT count(*) FROM study_history JOIN owner USING(account)) AS historyCount,
+      (SELECT count(*) FROM study_archives JOIN owner USING(account)) AS archivesCount,
+      (SELECT count(*) FROM study_attachments JOIN owner USING(account)) AS attachmentsCount,
+      (SELECT total(size) FROM study_attachments JOIN owner USING(account)) AS attachmentsBytes,
+      (SELECT count(*) FROM health_days JOIN owner USING(account)) AS healthCount,
+      EXISTS(SELECT 1 FROM wr) AS connected, (SELECT books FROM wr) AS shelfCount,
+      (SELECT count(*) FROM weread_notes JOIN wr USING(account,conn_id)) AS notesCount,
+      (SELECT count(*) FROM weread_note_chunks JOIN wr USING(account,conn_id)) AS chunksCount,
+      (SELECT count(*) FROM weread_progress JOIN wr USING(account,conn_id)) AS progressCount,
+      (SELECT total(length(payload)) FROM study_history JOIN owner USING(account)) +
+      (SELECT total(length(payload)) FROM study_archives JOIN owner USING(account)) +
+      (SELECT total(length(CAST(metrics AS BLOB))) FROM health_days JOIN owner USING(account)) +
+      coalesce(length(CAST(a.payload AS BLOB)),0) + (SELECT total(bytes) FROM wr) +
+      (SELECT total(length(CAST(payload AS BLOB))) FROM weread_notes JOIN wr USING(account,conn_id)) +
+      (SELECT total(length(CAST(payload AS BLOB))) FROM weread_note_chunks JOIN wr USING(account,conn_id)) +
+      (SELECT total(length(CAST(payload AS BLOB))) FROM weread_progress JOIN wr USING(account,conn_id)) AS other
+    FROM owner LEFT JOIN study_records s USING(account) LEFT JOIN anki_stats a USING(account)
+  `).bind(user).first();
+  const {revision,updated_at,bytes,collected,connected,shelfCount,notesCount,chunksCount,progressCount,other,...counts}=stats;
+  return reply({...counts,attachmentsQuota:quota,study:revision==null?null:{revision,updatedAt:updated_at,bytes},
+    anki:{available:collected!=null,collected},
+    weread:{connected:!!connected,shelfCount:shelfCount??0,notesCount,chunksCount,progressCount},
+    totalApproxBytes:(bytes??0)+counts.attachmentsBytes+other});
 }
 
 export { backupAnkiSummary, backupExport };

@@ -1,7 +1,8 @@
 import {dstr,shiftDay} from '../util.js';
 
-/** @param {{due:string,scheduled_days:number}} card
- * @param {import('../types.js').FsrsSettings} settings
+/** @template {{due:string,scheduled_days:number}} T
+ * @param {T} card
+ * @param {Pick<import('../types.js').FsrsSettings,'easyDays'|'loadBalance'|'maximumInterval'>} settings
  * @param {Record<string,number>} counts
  * @param {number[]} rest */
 export function balancedCard(card,settings,counts={},rest=[]){

@@ -2,7 +2,7 @@ import {quickCapture} from '../core/quick-capture.js';
 import {capture} from './shortcuts.js';
 import {startFocusTimer} from './planner.js';
 import {nextEpisode} from '../views/today.js';
-import {runFullBackup} from './full-backup.js';
+import {runFullBackup} from './backup/index.js';
 import {commandPages} from '../core/commands.js';
 /* 全站中文搜索：Ctrl/Cmd+K，n-gram 倒排索引按需构建，结果按模块分组、高亮、键盘选择、搜索历史。 */
 import { state, ui } from '../core/store.js';
@@ -13,7 +13,7 @@ import { openModal, closeModal, openDay } from '../ui/modal.js';
 import { render } from '../ui/shell.js';
 import { combineIndexes, buildAsync, buildSearchIndex, searchIndex, highlightHtml, snippetAround } from '../core/search/index.js';
 import { loadLessons, lessonDocs } from '../views/hot-lesson.js';
-import { wereadSearchDocs } from '../views/weread.js';
+import { wereadSearchDocs } from '../views/weread/index.js';
 let hotIndex,readingIndex,studyIndex;
 import { searchRecentKey } from '../core/account-scope.js';
 
@@ -102,6 +102,8 @@ async function ensureIndex(){
 }
 function typeOrder(t){return ['课程','课时','课时笔记','题库','Hot 100','Hot 100 题解','错题中心','每日笔记','任务','计划','考研','资源','微信读书','Obsidian'].indexOf(t);}
 function paintResults(q){
+  const quick=document.getElementById('quickCommands');
+  if(quick)quick.hidden=!!q;
   const box=document.getElementById('siteResults');if(!box)return;
   const cmd=quickCapture(q);
   if(cmd){
@@ -182,7 +184,8 @@ function openSearch(){
   if(document.querySelector('#modal.on'))return;
   ensureAccountScope();
   active=0;lastQuery='';
-  openModal({title:'全站搜索 · Ctrl / Cmd + K',body:'<div class="ms-search-box"><input type="search" id="siteQuery" autocomplete="off" spellcheck="false" placeholder="输入 > 执行操作，或搜索课程、笔记、错题…" aria-label="全站搜索关键词"><span class="ms-kbd">↑↓ 选择 · Enter 跳转 · Esc 关闭</span></div><div id="siteResults" role="listbox" aria-label="搜索结果"><p class="help">正在准备搜索…</p></div>',foot:'<button class="btn" data-act="close-modal">关闭</button>'});
+  openModal({title:'全站搜索 · Ctrl / Cmd + K',body:'<div class="ms-search-box"><input type="search" id="siteQuery" autocomplete="off" spellcheck="false" placeholder="输入 > 执行操作，或搜索课程、笔记、错题…" aria-label="全站搜索关键词"><span class="ms-kbd">↑↓ 选择 · Enter 跳转 · Esc 关闭</span></div><div id="quickCommands" class="plan-actions"><button class="btn" data-start-now>开始 25 分钟专注</button><button class="btn" data-quick="log ">快速补记时长</button><button class="btn" data-quick="+ ">添加今日任务</button><button class="btn" data-quick="m ">速记一道错题</button></div><div id="siteResults"  role="listbox" aria-label="搜索结果"><p class="help">正在准备搜索…</p></div>',foot:'<button class="btn" data-act="close-modal">关闭</button>'});
+  document.querySelector("[data-start-now]").onclick=()=>capture(quickCapture("t 25"));
   ensureLocal();paintResults('');
   ensureIndex().then(()=>{if(lastQuery)paintResults(lastQuery);else paintResults('');}).catch(()=>{});
   const input=document.getElementById('siteQuery');

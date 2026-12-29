@@ -1,5 +1,5 @@
-// 生成 V18.1 独立部署包 report.tar.gz（与 V18 交付结构一致：dist/.openai + dist/server/index.js）。
-// 用法：node tests/v181-package.mjs <输出路径>
+// 生成 V18.4 独立部署包 report.tar.gz（与 V18 交付结构一致：dist/.openai + dist/server/index.js）。
+// 用法：node tests/package.mjs <输出路径>
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,9 +7,10 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve('.');
-const out = path.resolve(process.argv[2] || '../V18.1待验收/report.tar.gz');
+const out = path.resolve(process.argv[2] || 'dist/report.tar.gz');
 fs.mkdirSync(path.dirname(out), { recursive: true });
-const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'v181-package-'));
+const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'package-'));
+try {
 const dist = path.join(staging, 'dist');
 fs.mkdirSync(path.join(dist, '.openai/drizzle'), { recursive: true });
 fs.mkdirSync(path.join(dist, 'server'), { recursive: true });
@@ -26,4 +27,7 @@ fs.copyFileSync(path.join(staging, 'report.tar.gz'), out);
 const bytes = fs.readFileSync(out);
 const list = spawnSync('tar', ['-tzf', 'report.tar.gz'], { cwd: staging, encoding: 'utf8' }).stdout.trim().split('\n');
 console.log(JSON.stringify({ out, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), migrations, entries: list }, null, 2));
+} finally {
 fs.rmSync(staging, { recursive: true, force: true });
+
+}

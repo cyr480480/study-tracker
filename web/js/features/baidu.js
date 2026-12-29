@@ -2,16 +2,21 @@ import {state} from '../core/store.js';
 import {esc,toast} from '../core/util.js';
 import {protect,uploadBlocks} from '../core/baidu-backup.js';
 import {openModal,closeModal,askConfirm} from '../ui/modal.js';
-import {fetchCloudBackup,createBackupZip,showRestorePreview,parseAndVerifyBackup} from './full-backup.js';
+import {fetchCloudBackup,createBackupZip,showRestorePreview,parseAndVerifyBackup} from './backup/index.js';
 
 export async function netdisk(path,body,signal){
   const binary=body instanceof Uint8Array;
   const headers={'X-Study-Account':document.documentElement.dataset.account||''};
   if(body&&!binary)headers['Content-Type']='application/json';
-  const res=await fetch('/api/baidu/'+path,{headers,method:body?'POST':'GET',body:binary?body:JSON.stringify(body),signal});
+  let res;
+  try{res=await fetch('/api/baidu/'+path,{headers,method:body?'POST':'GET',body:binary?body:JSON.stringify(body),signal});}
+  catch(err){
+    if(err.name==='AbortError')throw err;
+    throw Error('网盘连接中断，请检查网络后重试');
+  }
   if(res.ok&&path.startsWith('download?'))return new Uint8Array(await res.arrayBuffer());
-  const data=await res.json();
-  if(!res.ok)throw Error(({baidu_auth_expired:'请到设置重新授权百度网盘',baidu_key_missing:'服务端未配置加密密钥'})[data.error]||'网盘请求失败，请检查目录、权限或网络');
+  const data=await res.json().catch(()=>{throw Error('网盘暂时没有响应，请稍后重试');});
+  if(!res.ok)throw Error(({baidu_auth_expired:'请到设置重新授权百度网盘',baidu_key_missing:'网盘尚未启用，请联系管理员完成配置'})[data.error]||'网盘请求失败，请检查目录、权限或网络');
   return data;
 }
 export async function diskPages(route){
@@ -20,7 +25,7 @@ export async function diskPages(route){
     const batch=await netdisk(route+(route.includes('?')?'&':'?')+'start='+start);
     rows.push(...batch);
     if(batch.length<200)return rows;
-    if(start>0&&batch[0].fsId===rows[0].fsId)throw Error('网盘分页异常');
+    if(start>0&&batch[0].fsId===rows[0].fsId)throw Error('网盘返回了重复文件，请稍后重新加载目录');
   }
 }
 export function scopeText(s){
@@ -35,7 +40,7 @@ async function settings(){
     '<label>AppKey<input id="diskClient" required maxlength="511" autocomplete="off"></label><label>SecretKey<input id="diskSecret" required maxlength="511" type="password" autocomplete="new-password"></label><label>应用目录名<input id="diskApp" required maxlength="99" placeholder="只填名称，不含 /apps/"></label><div id="diskError" role="alert"></div>')+
     '<div class="row"><button class="btn" data-bd="web">网页授权</button><button class="btn" data-bd="oob">手动授权</button></div>';
   openModal({title:'百度网盘',body:'<div class="diskForm">'+(s.connected?'<p>'+esc(s.name)+usage+' · '+esc(scopeText(s))+'</p><button class="btn" data-bd="disconnect">断开连接</button>':'')+
-    (s.configured?auth:'请先配置 Worker 加密密钥')+'</div>',foot:'<button class="btn" data-act="close-modal">关闭</button>'});
+    (s.configured?auth:'网盘连接尚未启用，请联系站点管理员完成加密配置')+'</div>',foot:'<button class="btn" data-act="close-modal">关闭</button>'});
 }
 let ctrl;
 async function run(action,b){

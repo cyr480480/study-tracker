@@ -42,8 +42,8 @@
   --text-3:#b3bfd3;
   --muted:#9da9bd;
   --dim:#9ba9c1;
-  --faint:#5c677d;
-  --placeholder:#647087;
+  --faint:#98a5bc;
+  --placeholder:#98a5bc;
 
   /* 交互叠加 */
   --hover:rgba(255,255,255,.045);
@@ -62,8 +62,8 @@
   --chk-ring:rgba(112,155,255,.22);
 
   /* 主色与语义色（蓝色主识别 + 金黄色品牌徽标） */
-  --primary:#3b6fe8;
-  --primary-hover:#4c7ef0;
+  --primary:#3262d0;
+  --primary-hover:#305fc6;
   --primary-ink:#ffffff;
   --brand:#f5a623;
   --brand-grad:linear-gradient(145deg,#fbc35a,#e89614);
@@ -139,8 +139,8 @@ html[data-theme="light"]{
   --text-3:#475569;
   --muted:#506178;
   --dim:#56667c;
-  --faint:#94a3b8;
-  --placeholder:#9aa7b8;
+  --faint:#52637a;
+  --placeholder:#52637a;
 
   --hover:rgba(23,32,51,.04);
   --hover-2:rgba(23,32,51,.065);

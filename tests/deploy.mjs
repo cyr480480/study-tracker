@@ -1,4 +1,4 @@
-// V18.1 阶段 15：生产构建与独立部署包三层验证。
+// V24 阶段 15：生产构建与独立部署包三层验证。
 // 第 1 层 开发源码：迁移/前端源文件齐备；第 2 层 生产构建：checkout 的 dist/server/index.js 可运行；
 // 第 3 层 独立部署包：把 report.tar.gz 复制到独立临时目录解包后，从解包出来的 Worker 运行完整冒烟测试。
 import assert from 'node:assert/strict';
@@ -11,14 +11,14 @@ import { pathToFileURL } from 'node:url';
 import { fixture } from './db.mjs';
 
 const ROOT = path.resolve('.');
-const PKG = path.resolve(process.argv[2] || '../V18.1待验收/report.tar.gz');
-const OUT = path.resolve(process.argv[3] || 'tests/v181-deploy-report.json');
+const PKG = path.resolve(process.argv[2] || 'dist/report.tar.gz');
+const OUT = path.resolve(process.argv[3] || 'dist/deploy-report.json');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const checks = [];
 function check(name, ok, detail) { checks.push({ name, ok: !!ok, detail: String(detail ?? '').slice(0, 400) }); assert.ok(ok, name + (detail ? ' -> ' + String(detail).slice(0, 400) : '')); console.log('PASS ' + name); }
 
 assert.ok(fs.existsSync(PKG), '找不到部署包：' + PKG);
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'v181-deploy-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-'));
 const copied = path.join(tmp, 'report.tar.gz');
 fs.copyFileSync(PKG, copied);
 check('部署包可复制到独立临时目录', fs.statSync(copied).size === fs.statSync(PKG).size, { bytes: fs.statSync(copied).size, sha256: sha(fs.readFileSync(copied)) });
@@ -34,20 +34,23 @@ const hostingJson = JSON.parse(fs.readFileSync(hosting, 'utf8'));
 check('托管配置绑定 D1 数据库', hostingJson.d1 === 'DB', hostingJson);
 const packagedMigrations = fs.readdirSync(path.join(dist, '.openai/drizzle')).filter(f => /^\d+_.*\.sql$/.test(f)).sort();
 const localMigrations = fs.readdirSync(path.join(ROOT, 'drizzle')).filter(f => /^\d+_.*\.sql$/.test(f)).sort();
-check('部署包含 0000–0009 全部迁移（含本轮 0009）', packagedMigrations.length === 10 && packagedMigrations.join() === localMigrations.join(), packagedMigrations.join(', '));
+check('部署包含 0000–0018 全部迁移（含 Anki 调度表）', packagedMigrations.filter(name=>Number(name.slice(0,4))<=11).length === 12 && packagedMigrations.length===19 && packagedMigrations[18]==="0018_anki_dispatch.sql" && packagedMigrations[17]==="0017_baidu_netdisk.sql" && packagedMigrations[16]==="0016_study_attachments.sql" && packagedMigrations[15]==="0015_study_archives.sql" && packagedMigrations[14]==="0014_weread_sealed.sql" && packagedMigrations[13]==="0013_garmin_session.sql" && packagedMigrations[12]==="0012_health_dispatch.sql" && packagedMigrations.join() === localMigrations.join(), packagedMigrations.join(', '));
 for (const f of localMigrations) {
   check('迁移内容一致 ' + f, sha(fs.readFileSync(path.join(dist, '.openai/drizzle', f))) === sha(fs.readFileSync(path.join(ROOT, 'drizzle', f))), f);
 }
 check('0009 迁移包含恢复任务表与 restore_token', /backup_restore_jobs/.test(fs.readFileSync(path.join(dist, '.openai/drizzle/0009_backup_restore_jobs.sql'), 'utf8')) && /restore_token/.test(fs.readFileSync(path.join(dist, '.openai/drizzle/0009_backup_restore_jobs.sql'), 'utf8')));
+check('0010 迁移包含状态机/恢复锁/预览表且未改写 0000–0009', /backup_restore_jobs/.test(fs.readFileSync(path.join(dist, '.openai/drizzle/0010_restore_state_machine.sql'), 'utf8')) && /backup_restore_locks/.test(fs.readFileSync(path.join(dist, '.openai/drizzle/0010_restore_state_machine.sql'), 'utf8')) && /backup_restore_previews/.test(fs.readFileSync(path.join(dist, '.openai/drizzle/0010_restore_state_machine.sql'), 'utf8')));
 
 // ---- 第 1/2 层一致性 ----
 const checkoutWorker = path.join(ROOT, 'dist/server/index.js');
 check('解包 Worker 与 checkout 生产构建字节一致', sha(fs.readFileSync(serverFile)) === sha(fs.readFileSync(checkoutWorker)), { extracted: sha(fs.readFileSync(serverFile)).slice(0, 16), checkout: sha(fs.readFileSync(checkoutWorker)).slice(0, 16) });
-for (const p of ['web/js/main.js', 'web/styles.css', 'web/index.html', 'build.mjs', 'worker.js', 'backup-server.js', 'health.js', 'anki.js', 'weread.js', 'package.json']) {
+for (const p of ['web/js/main.js', 'web/styles.css', 'web/index.html', 'build.mjs', 'worker.js', 'server/backup/index.js', 'health.js', 'anki.js', 'weread.js', 'package.json']) {
   check('开发源码齐备 ' + p, fs.existsSync(path.join(ROOT, p)));
 }
 
 // ---- 第 3 层：从解包产物运行 Worker ----
+// 独立环境显式使用 ESM，保持解包的 Worker 原始字节不变。
+fs.writeFileSync(path.join(tmp,'package.json'),JSON.stringify({type:'module'}));
 const worker = (await import(pathToFileURL(serverFile).href)).default;
 const env = fixture();
 const user = 'deploy-account';
@@ -57,6 +60,8 @@ const req = (p, method = 'GET', body, extra = {}) => {
   return worker.fetch(new Request('https://deploy.test' + p, { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
 };
 
+const probe=await req('/api/healthz');
+check('解包 Worker 可访问 D1',probe.status===200&&(await probe.json()).db===true);
 let r = await req('/');
 let html = await r.text();
 check('解包 Worker 返回首页 HTML（含账号注入与首屏快照）', r.status === 200 && html.includes('学习打卡') && html.includes('data-account="deploy-account"') && html.includes('id="initialStudy"'), { status: r.status, len: html.length });
@@ -118,7 +123,7 @@ check('POST /api/backup/restore 在解包环境可完成原子恢复', r.status 
 const report = {
   generatedAt: new Date().toISOString(),
   package: { path: PKG, bytes: fs.statSync(PKG).size, sha256: sha(fs.readFileSync(PKG)) },
-  layers: { source: '开发源码齐备 + 0000–0009 迁移一致', build: 'checkout dist/server/index.js 与解包 Worker 字节一致', deployed: '独立临时目录解包后 Worker fetch 冒烟' },
+  layers: { source: '开发源码齐备 + 0000–0018 迁移一致', build: 'checkout dist/server/index.js 与解包 Worker 字节一致', deployed: '独立临时目录解包后 Worker fetch 冒烟' },
   checks, passed: checks.length, failed: 0,
   extractedTo: tmp
 };
@@ -126,3 +131,4 @@ fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(report, null, 2));
 console.log('\n独立部署包三层验证：' + checks.length + ' 项通过；报告 ' + OUT);
 fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
+

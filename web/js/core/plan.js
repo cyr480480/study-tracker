@@ -30,7 +30,7 @@ function validDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&
 function validTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);}
 export function normalizePlan(raw){
   const r=raw&&typeof raw==='object'?raw:{};
-  const out={...DEFAULT_PLAN,weights:{...DEFAULT_PLAN.weights},targets:{...DEFAULT_PLAN.targets},restDays:[],specialDays:{}};
+  const out={lightDate:undefined,...DEFAULT_PLAN,weights:{...DEFAULT_PLAN.weights},targets:{...DEFAULT_PLAN.targets},restDays:[],specialDays:{}};
   if(validDate(r.examDate))out.examDate=r.examDate;
   out.studyDaysPerWeek=clampInt(r.studyDaysPerWeek,1,7,6);
   out.weekdayMinutes=clampInt(r.weekdayMinutes,0,1440,120);
@@ -110,6 +110,7 @@ export function generateDayPlan(state,rawPlan,date=todayStr()){
   if(!available)return {date,available:0,used:0,slack:0,tasks:[],allocations:[],warnings:[date===todayStr()?'今天是休息日或可用时间设为 0。':''],explain:'休息日不分配任务。',examDaysLeft:null,gapMinutes:0};
   const {demand}=subjectDemand(state,plan,date);
   const w=weightsOf(plan).w;
+  /** @type {Array<{id:string,title:string,type:string,subject:string,minutes:number,detail:string,refId?:string,done?:boolean,skipped?:boolean,locked?:boolean,order?:number}>} */
   const tasks=[];
   const allocations=[];
   let remaining=available;
@@ -181,7 +182,7 @@ export function generateDayPlan(state,rawPlan,date=todayStr()){
   if(available<plan.dailyMin&&available>0)warnings.push(`今日可用 ${available} 分钟，低于每日最低学习量 ${plan.dailyMin} 分钟。`);
   let examDaysLeft=null,gapMinutes=0,projection=null;
   if(plan.examDate&&plan.examDate>=date){
-    examDaysLeft=Math.max(0,Math.round((parseday(plan.examDate)-parseday(date))/86400000));
+    examDaysLeft=Math.max(0,Math.round((parseday(plan.examDate).getTime()-parseday(date).getTime())/86400000));
     let capacity=0;
     for(let d=date;d<=plan.examDate;d=shiftDay(d,1))capacity+=availableMinutes(plan,d);
     const remainingCourse=Object.keys(PLAN_SUBJECTS).filter(s=>!['algo','anki','reading'].includes(s)).reduce((n,s)=>n+courseMinutes(state,s),0);
@@ -219,6 +220,7 @@ export function weekPlan(state,rawPlan,start=todayStr()){
     return day;
   });
 }
+/** @param {boolean|'skipped'} done */
 export function togglePlanTask(state,date,id,done=true){
   state.studyPlan=state.studyPlan&&typeof state.studyPlan==='object'?state.studyPlan:{done:{},order:{},locks:[]};
   const map=state.studyPlan.done[date]||(state.studyPlan.done[date]={});

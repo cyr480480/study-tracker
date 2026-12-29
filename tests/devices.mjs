@@ -92,6 +92,9 @@ try {
       await phone.until("document.querySelector('#ankiDecks').textContent.includes('其他')");
     }
     if(route==='health'){
+      // 首页可能已缓存插入夹具前的空快照。
+      await phone.until("!!document.querySelector('#healthRefresh:enabled')");
+      await phone.click('healthRefresh');
       await phone.until("document.querySelector('.health-hours')?.textContent.includes('7 小时 20 分')");
       await phone.until("document.querySelector('.report-text')?.textContent.includes('<b>原文</b>')");
       await phone.evaluate("document.querySelector('[data-health-day=\"2026-12-21\"]').click()");
@@ -200,6 +203,7 @@ try {
     resources:[],algo:{problems:[]},days:{'2020-01-01':{minutes:42,note:'历史'}}};
   await phone.evaluate("location.hash='#/settings'");
   await phone.until("!!document.querySelector('#mergeFile')");
+  await phone.evaluate("document.querySelector('.settings-compat summary').click()");
   await phone.evaluate(`(()=>{
     const dt=new DataTransfer();
     dt.items.add(new File([${JSON.stringify(JSON.stringify(record))}],'backup.json',{type:'application/json'}));
@@ -267,10 +271,13 @@ try {
   await pc.click('syncNow');
   await pc.until("JSON.parse(localStorage.getItem('java-learning-tracker/v1')).examLogs.some(e=>e.retries===1)");
   await go('records');
-  await click('[data-trend=月]');
-  assert.ok(await phone.evaluate("document.querySelector('.subject-line:nth-of-type(3)')!==null && document.querySelector('#view-records').textContent.includes('38 分')"));
-  await click('[data-week="1"]');
-  await click('[data-week="-1"]');
+  await phone.until("document.querySelector('#view-records .heat-wrap')&&!!document.querySelector('#recCount')");
+  await go('analytics');
+  await phone.until("Array.from(document.querySelectorAll('#view-analytics .an-bars [title]')).some(el=>el.title==='英语 38 分钟')");
+  for(const period of ['weekly','monthly']){
+    await click('[data-an-sum="'+period+'"]');
+    await phone.until("!!document.querySelector('#view-analytics .an-summary pre')?.textContent");
+  }
   await phone.click('siteSearch');
   await type('siteQuery','遗漏保存后继节点');
   await click('.study-hit');

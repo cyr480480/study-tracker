@@ -217,6 +217,6 @@ test('V18.2 P1-05 全链路大数据压力：3000 书 / 1200 牌组 / 18000 卡 
     exportedStudyBytes: JSON.stringify(exported.modules.study.state).length, backupFilesBytes: totalBytes,
     restoreCounts: { study: report.counts.study, health: report.counts.health, anki: report.counts.anki, history: report.counts.history, weread: report.counts.weread, slices: sliceReport.counts.slices }
   };
-  fs.writeFileSync('tests/v182-stress-report.json', JSON.stringify(reportOut, null, 2));
+  fs.writeFileSync('dist/v182-stress-report.json', JSON.stringify(reportOut, null, 2));
   assert.ok(totalMs < 90000, '整体压力测试耗时 ' + Math.round(totalMs) + ' ms');
 });

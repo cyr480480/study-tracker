@@ -10,7 +10,7 @@ import {guidFor} from '../web/js/features/anki-package/guid.js';
 import {buildApkg,DECK_ID,MODEL_ID,DECK_NAME,MODEL_NAME} from '../web/js/features/anki-package/builder.js';
 
 function pythonPath(){
-  const cands=[process.env.PYTHON,process.env.LOCALAPPDATA+'/Programs/Python/Python312/python.exe','python','python3'].filter(Boolean);
+  const cands=[process.env.PYTHON,'python','python3'].filter(Boolean);
   for(const p of cands){const r=spawnSync(p,['-c','import genanki'],{encoding:'utf8',stdio:'pipe'});if(r.status===0)return p;}
   throw new Error('找不到已安装 genanki 的 Python，无法执行 GUID 对照测试');
 }

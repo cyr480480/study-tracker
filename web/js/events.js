@@ -1,3 +1,5 @@
+import {runFullBackup} from './features/backup/index.js';
+import {setExamDate} from './core/exam-date.js';
 /* =========================================================
  * 全局事件委托：所有 data-act 动作的唯一入口
  * 由 legacy/split.mjs 从原 app.js 按行切分而来，函数体未改写
@@ -12,11 +14,11 @@ import { findResource, isLocalRes } from './features/library-data.js';
 import { exportJson, exportMd, importJson, download } from './features/backup.js';
 import { loadDemo } from './features/demo.js';
 import { handleObsAction, handleObsChange } from './features/obsidian/actions.js';
-import { handleWeReadAction, filterWeRead, filterReadingNotes, filterReadingNotesChapter } from './views/weread.js';
+import { handleWeReadAction, filterWeRead, filterReadingNotes, filterReadingNotesChapter } from './views/weread/index.js';
 import { openAnkiExport } from './features/anki-export.js';
 import { renderLibrary, openResourceEditor, handleResourceFormChange } from './views/library.js';
 import { stepLesson } from './views/hot-lesson.js';
-import { findProblem, renderAlgo, openProblemEditor, algoDocStart, algoDocSave, algoDocCancel, hotDocToggle, hotDocSave, algoSolve, algoSetStatus, algoDelete, algoClearBank, togglePractice, editPracticeNote, hotAdd, hotSolve } from './views/algo.js';
+import { findProblem, renderAlgo, openProblemEditor, algoDocStart, algoDocSave, algoDocCancel, hotDocToggle, hotDocSave, algoSolve, algoSetStatus, algoDelete, algoClearBank, togglePractice, editPracticeNote, hotAdd, hotSolve } from './views/algo/index.js';
 import { renderCourses, refreshCourseList } from './views/courses.js';
 import { addExamPlan } from './features/exam-plans.js';
 import { openCourse, openExamLinks, openCourseMore, openCourseLocal, openEpisodes, openBatch, openDay, askConfirm, closeModal, pickModalColor, runModalOk } from './ui/modal.js';
@@ -243,12 +245,14 @@ document.addEventListener('click', function (ev) {
     });
     return;
   }
-  if (act === 'pick-min') {
-    ui.todayDraft.minutes = Number(t.getAttribute('data-min')) || 30;
-    remember('minutes',ui.todayDraft.minutes);
-    $$('#minSeg button').forEach(function (b) { b.classList.toggle('on', b === t); });
-    var inp = $('#logMinutes');
-    if (inp) inp.value = ui.todayDraft.minutes;
+  if(act==='full-backup')return runFullBackup();
+  if(act==='pick-min'){
+    const date=todayStr(),prior=state.days[date]?.minutes||0;
+    const total=Math.min(1440,prior+Number(t.dataset.min));
+    if(logStudy(date,total)){
+      render();
+      toast('已累加 '+(total-prior)+' 分钟，今日共 '+total+' 分钟','ok');
+    }
     return;
   }
   if (act === 'save-log' || act === 'save-note') {
@@ -331,7 +335,7 @@ document.addEventListener('click', function (ev) {
   if (act === 'save-settings') {
     var goal = Math.max(1, Math.min(50, Number($('#setGoal').value) || 3));
     state.settings.dailyGoal = goal;
-    state.settings.targetDate = $('#setTarget').value || '';
+    setExamDate(state.settings,$('#setTarget').value);
     if (!save()) return false;
     toast('设置已保存', 'ok');
     render();
@@ -439,3 +443,11 @@ document.addEventListener('keydown', function (ev) {
   }
 });
 window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
+
+document.addEventListener('keydown',event=>{
+  if(event.isComposing||event.key!=='Enter'||!(event.ctrlKey||event.metaKey))return;
+  const field=event.target;
+  if(!field.matches('#logNote,.ep-note-input'))return;
+  event.preventDefault();
+  (field.closest('.ep-note')?.querySelector('[data-act="save-ep-note"]')||$('#view-today [data-act="save-note"]'))?.click();
+});

@@ -1,12 +1,12 @@
 /* ============ 通用指标块、条形图、周报与表格 ============ */
-.exam-journal,.weekly,.training-bar{margin:16px 0;overflow-wrap:anywhere}
+.exam-journal,.training-bar{margin:16px 0;overflow-wrap:anywhere}
 .subject-tabs,.hot-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .hot-tools{margin:12px 0 0}
 .hot-tools input{flex:1;min-width:140px}
 .study-detail{padding:11px 0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere}
 .study-detail summary{font-weight:600;color:var(--text);cursor:pointer;font-size:14px}
 .study-detail[open] summary{margin-bottom:10px}
-.study-detail p,.weekly p{margin:8px 0;line-height:1.75;font-size:14px}
+.study-detail p{margin:8px 0;line-height:1.75;font-size:14px}
 .study-note{white-space:pre-wrap}
 .journal-rows{max-height:460px;overflow:auto}
 .exam-journal .card-h{margin-top:18px}
@@ -31,7 +31,6 @@
 .spark-bars i{width:62%;max-width:34px;border-radius:5px 5px 2px 2px;background:var(--primary)}
 .spark-bars>*:last-child i{background:var(--brand)}
 .spark-bars small{color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
-.subject-line{display:grid;align-items:center;grid-template-columns:52px 1fr auto;gap:10px;font-size:13.5px;margin:14px 0;font-variant-numeric:tabular-nums}
 .study-hit{display:block;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere;padding:11px 12px}
 .study-hit small{display:block;color:var(--muted);margin-top:4px;line-height:1.55}
 .study-hit:hover{background:var(--hover)}
@@ -222,3 +221,23 @@
 .ann-goal-row input{width:130px;flex:none}
 .ann-coverage{margin:10px 0 28px}
 
+
+#focusBar{position:fixed;bottom:clamp(85px,12vh,120px);right:10px;max-width:calc(100vw - 20px);display:flex;align-items:center;gap:6px;padding:8px;z-index:48}
+#focusBar a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch;color:inherit}
+#focusBar button{flex:none}
+.plan-grip{touch-action:none;cursor:grab}
+
+.heat{min-width:920px}.light-day button{white-space:normal;min-height:36px}
+
+.md-tools{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;min-width:0}
+.md-tools .btn,.smart-note .btn{min-height:36px}
+.smart-note,.editor-preview{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.smart-note pre{white-space:pre-wrap}
+.editor-preview{padding:12px;background:var(--card-2);border-radius:8px}
+
+.review-top{position:sticky;top:0;z-index:4;display:flex;align-items:center;background:var(--modal-bg);gap:8px}
+.review-top progress{flex:1;min-width:0}
+.review-top .btn{min-height:36px;flex:none}
+
+#view-today .course-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:4px 24px}
+#view-today .cq-row{padding-block:4px;margin:0;min-width:0}

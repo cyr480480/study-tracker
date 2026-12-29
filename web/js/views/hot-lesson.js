@@ -1,7 +1,8 @@
+import {loadChunk} from '../core/chunk.js';
 let HOT_LESSONS,lessonDiagram;
 export async function loadLessons(){
   if (HOT_LESSONS) return;
-  const [lessons, diagrams]=await Promise.all([import('../core/hot-lessons.js'),import('./hot-diagrams.js')]);
+  const [lessons, diagrams]=await Promise.all([loadChunk(import('../core/hot-lessons.js')),loadChunk(import('./hot-diagrams.js'))]);
   HOT_LESSONS=lessons.HOT_LESSONS;
   lessonDiagram=diagrams.lessonDiagram;
 }

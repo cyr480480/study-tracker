@@ -7,7 +7,7 @@ const browser=await chromium.launch({executablePath});
 const {origin,server}=await startServer();
 const errors=[],requests=[];
 const page=await browser.newPage({hasTouch:true,viewport:{width:1366,height:860}});
-const shot=name=>page.screenshot({path:'dist/screenshots/v20-'+name+'.png'});
+const shot=name=>page.screenshot({path:'dist/screenshots/V20-'+name+'.png'});
 const press=key=>page.keyboard.press(key);
 const goto=async name=>{await page.goto(origin+'/#/'+name);await page.waitForSelector('#view-'+name+'.on');};
 page.setDefaultTimeout(6000);
@@ -55,7 +55,7 @@ try{
     assert.ok((await page.title()).startsWith('⏸'));
     const pip=page.context().pages().find(p=>p!==page);
     if(pip)await pip.setViewportSize({width:320,height:196});
-    if(pip)await pip.screenshot({path:'dist/screenshots/v20-悬浮窗.png'});
+    if(pip)await pip.screenshot({path:'dist/screenshots/V20-悬浮窗.png'});
     await page.evaluate(()=>window.documentPictureInPicture.window.close());
     console.log('PASS PiP',!!pip);
   }else{console.log('UNVERIFIED PiP');await page.click('[data-focus=toggle]');}

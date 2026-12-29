@@ -19,7 +19,7 @@ export async function openSecret(secret,aad,sealed){
 export async function timingSafeEqualStr(a,b){
   if(typeof a!=='string'||typeof b!=='string')return false;
   const [x,y]=await Promise.all([a,b].map(async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(s)))));
-  if(crypto.subtle.timingSafeEqual)return crypto.subtle.timingSafeEqual(x,y);
+  if('timingSafeEqual' in crypto.subtle&&typeof crypto.subtle.timingSafeEqual==='function')return crypto.subtle.timingSafeEqual(x,y);
   let diff=0;
   for(let i=0;i<32;i++)diff|=x[i]^y[i];
   return diff===0;

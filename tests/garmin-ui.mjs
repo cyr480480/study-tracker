@@ -84,6 +84,7 @@ try {
     const {page}=device;
     page.setDefaultTimeout(18000);
     await page.goto(origin+'/#/health');
+    await page.click('#healthRefresh:enabled');
     await page.getByText('佳明登录失败，自动续期未成功',{exact:true}).waitFor();
     await page.locator('#healthCollect').click();
     await page.locator('#garminConfig input').waitFor();

@@ -12,7 +12,7 @@ try{
   page.setDefaultTimeout(7000);
   page.on('pageerror',e=>errors.push(e.message));
   await mockWeRead(page);
-  const capture=name=>page.screenshot({path:'dist/screenshots/review/'+name+'.png'});
+  const capture=name=>page.screenshot({path:'dist/screenshots/'+name+'.png'});
   await page.setViewportSize({width:1440,height:900});
   await page.goto(origin+'/#/today');
   await page.waitForSelector('#view-today.on .stat');

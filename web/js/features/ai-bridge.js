@@ -1,3 +1,4 @@
+import {remoteRead} from '../core/remote-cache.js';
 import {state,save,dayRec} from '../core/store.js';
 import {todayStr,shiftDay,copyText,toast,uid,esc} from '../core/util.js';
 import {allMistakes,upsertMistake} from '../core/mistakes.js';
@@ -11,12 +12,13 @@ function top(list){
   for(const x of list.filter(Boolean))map.set(x,(map.get(x)||0)+1);
   return [...map].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,n])=>k+' '+n+' 次').join('、')||'暂无记录';
 }
-async function diagnosis(){
+async function diagnosis(button){
   const date=todayStr(),start=shiftDay(date,-6);
   const stats=rangeStats(state,start,date),items=allMistakes(state).filter(m=>!m.archived);
   const plan=generateDayPlan(state,state.settings.studyPlan,date);
-  const rows=await fetch('/api/health',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
-  const sleep=rows.filter(x=>x.day>=start&&x.day<=date&&Number.isFinite(x.sleep)&&x.sleep>0);
+  const rows=await remoteRead('/api/health').then(r=>r.json()).catch(()=>null);
+  button.textContent=Array.isArray(rows)?'复制 AI 诊断提示词':'健康记录暂不可用 · 重试复制';
+  const sleep=(Array.isArray(rows)?rows:[]).filter(x=>x.day>=start&&x.day<=date&&Number.isFinite(x.sleep)&&x.sleep>0);
   const text=['请根据以下真实记录给出下周复习建议和两道变式题，说明数据缺口，不做医学判断。题目用二级标题分为题目、正确答案、解析、知识点、错因、标签。',
     start+' 至 '+date+' 共记录 '+stats.minutes+' 分钟，其中专注 '+stats.focusMinutes+' 分钟。',
     '错题库高频错因 '+top(items.flatMap(m=>m.reasons)),'知识点分布 '+top(items.map(m=>m.topic)),
@@ -49,6 +51,6 @@ export function clipRoute(){
   }});
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-ai-copy]'))diagnosis().catch(()=>toast('复制失败，请检查剪贴板权限','err'));
+  if(e.target.closest('[data-ai-copy]'))diagnosis(e.target.closest('[data-ai-copy]')).catch(()=>toast('复制失败，请检查剪贴板权限','err'));
   if(e.target.closest('#captureBookmark')){e.preventDefault();toast('请拖到浏览器书签栏，再到目标网页使用');}
 });

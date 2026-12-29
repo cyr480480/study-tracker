@@ -1,4 +1,4 @@
-import {openLinkedBook} from '../views/weread.js';
+import {openLinkedBook} from '../views/weread/index.js';
 import {startFocusTimer} from './planner.js';
 import {state,save,ui} from '../core/store.js';
 import {esc,toast,todayStr} from '../core/util.js';

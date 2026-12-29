@@ -92,7 +92,7 @@ try{
     await visible(page,'#view-plan.on');
     const nav=await page.locator('#nav').innerText();
     check('导航按学习管理 / 练习与复习 / 阅读与知识 / 数据与分析分组',['学习管理','练习与复习','阅读与知识','数据与分析'].every(t=>nav.includes(t)),nav.slice(0,160));
-    check('侧栏包含计划、错题中心、学习分析与年度报告入口',await page.locator('#nav a[data-nav="plan"]').count()===1&&await page.locator('#nav a[data-nav="mistakes"]').count()===1&&await page.locator('#nav a[data-nav="analytics"]').count()===1&&await page.locator('#nav a[data-nav="annual"]').count()===1);
+    check('侧栏保留学习分析，年度报告移入分析页',await page.locator('#nav a[data-nav="plan"]').count()===1&&await page.locator('#nav a[data-nav="mistakes"]').count()===1&&await page.locator('#nav a[data-nav="analytics"]').count()===1&&await page.locator('#nav a[data-nav="annual"]').count()===0);
     const before=await page.locator('.nav-sec.collapsed').count();
     await page.click('#nav .nav-sec-toggle');
     await page.waitForFunction(n=>document.querySelectorAll('.nav-sec.collapsed').length===n+1,before);
@@ -202,7 +202,7 @@ try{
   check('下载的周总结含统计范围与未完成任务',/统计范围/.test(fs.readFileSync(path.join(workDir,'summary.md'),'utf8')));
   await shot(page,'v18-analytics-light.png');
 
-  await go(page,'annual');
+  await page.click('#view-analytics a[href="#/annual"]');
   await visible(page,'#view-annual.on .ann-heatmap');
   await waitVisibleText(page,'#view-annual',async text=>text.includes('健康记录')||text.includes('平均睡眠'));
   await page.fill('#yearTarget','900');
@@ -224,6 +224,7 @@ try{
   const longBuf=fs.readFileSync(longPath);
   check('年度长图导出为 1080×2100 PNG',longBuf.slice(1,4).toString()==='PNG'&&longBuf.readUInt32BE(16)===1080&&longBuf.readUInt32BE(20)===2100,`${longBuf.readUInt32BE(16)}x${longBuf.readUInt32BE(20)}`);
   const dlWide=page.waitForEvent('download');
+  await page.click('#view-annual .action-menu summary');
   await page.click('#annWide');
   const widePng=await dlWide;
   const widePath=path.join(shotsDir,'v18-annual-wide.png');await widePng.saveAs(widePath);
@@ -264,7 +265,10 @@ try{
   // ---------- 3. 设置：FSRS、容量统计、完整 ZIP 备份与恢复 ----------
   await go(page,'settings');
   await visible(page,'#setReviewMode');
+  assert.equal(await page.isVisible('#setRetention'),false);
   await page.selectOption('#setReviewMode','fsrs');
+  await page.click('#fsParams summary');
+  await visible(page,'#replayHistory');
   await page.fill('#setRetention','0.9');
   await page.fill('#setMaxInterval','36500');
   await page.click('#saveReviewSettings');
@@ -273,7 +277,7 @@ try{
   check('设置页可切换 FSRS 并保存目标保持率与最大间隔',await page.evaluate(()=>{const f=JSON.parse(localStorage.getItem('java-learning-tracker/v1')).settings.fsrs;return f.mode==='fsrs'&&f.requestRetention===0.9&&f.maximumInterval===36500;}));
   await page.waitForFunction(()=>document.querySelectorAll('#storageStatsBody .kv').length>=5,null,{timeout:8000});
   const statsText=await page.locator('#storageStatsBody').innerText();
-  check('容量统计显示本地与云端业务备份占用且不泄露密钥',/本地 localStorage 占用/.test(statsText)&&/云端业务备份数据大小/.test(statsText)&&!/wrk-/.test(statsText),statsText.slice(0,180));
+  check('容量统计显示本地与云端业务备份占用且不泄露密钥',/本地 localStorage 占用/.test(statsText)&&/云端数据估算/.test(statsText)&&!/wrk-/.test(statsText),statsText.slice(0,180));
   const dlZip=page.waitForEvent('download');
   await page.click('#fullBackupBtn');
   const zipDownload=await dlZip;

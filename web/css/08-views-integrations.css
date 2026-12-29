@@ -217,9 +217,7 @@
 .phase-labels{gap:8px 18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#e2e8f0}
 .phase-labels i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .health-block{margin-bottom:16px;line-height:1.65}
-.health-graph,.health-table{overflow-x:auto;max-width:100%}
-.health-graph .spark-bars{overflow:visible;min-width:max-content}
-.health-graph button{min-width:50px}
+.health-table{overflow-x:auto;max-width:100%}
 .health-table table{width:100%;font-size:13.5px;text-align:right;white-space:nowrap;border-collapse:collapse;margin-top:10px}
 .health-table th,.health-table td{padding:9px 10px;border-bottom:1px solid var(--line-soft);font-variant-numeric:tabular-nums}
 .health-table th{color:var(--muted);font-weight:600;font-size:12.5px}
@@ -274,3 +272,13 @@
 .anki-steps{padding-left:20px;line-height:1.85;margin:2px 0 0}
 .anki-steps code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--soft-3);padding:1px 5px;border-radius:5px}
 
+
+.diskForm,.diskForm label{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.diskForm .row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-block:8px}
+.diskForm input{min-width:0;max-width:100%}
+.diskForm .row span{flex:1;min-width:6em}
+#diskPick[hidden]{display:none}
+
+.settings-grid .row:has([data-bd]),.ms-detail .row,.ep-note .row,.diskForm .row{flex-wrap:wrap}
+.settings-grid .row:has([data-bd])>.btn,.ms-detail .row>.btn,.ep-note .row>.btn,.diskForm .row>.btn{flex:1 1 9rem;min-height:36px;white-space:normal;overflow-wrap:anywhere}
+.settings-grid .form-grid,.settings-grid .form-grid>*{min-width:0;max-width:100%}

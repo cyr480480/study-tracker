@@ -91,7 +91,7 @@ export function allMistakes(state){
   const linked=new Set(custom.map(x=>x.linkedProblemId).filter(Boolean));
   const fromAlgo=arr(state.algo?.problems).filter(p=>p&&p.id&&!linked.has(p.id)).map(p=>algoToMistake(p,state));
   const list=[...fromAlgo,...custom];
-  if(state.settings?.fsrs?.mode==='fixed')for(const m of list)m.useFsrs=false;
+  if(state.settings?.fsrs?.mode==='fixed')for(const m of list)Object.assign(m,{useFsrs:false});
   return list;
 }
 export function mistakeById(state,id){

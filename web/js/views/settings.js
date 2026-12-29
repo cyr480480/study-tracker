@@ -1,3 +1,4 @@
+import {examDate} from '../core/exam-date.js';
 import {bookmark} from '../features/ai-bridge.js';
 import {askConfirm} from '../ui/modal.js';
 import {engineName} from '../core/storage-engine.js';
@@ -31,12 +32,12 @@ async function archiveYear(button){
  * =======================================================*/
 import { $, esc, dstr, fmtCn, toast } from '../core/util.js';
 import { allMistakes } from '../core/mistakes.js';
-import { state, ui, storageStatus, save } from '../core/store.js';
+import { state, ui, storageStatus, save, warnSize } from '../core/store.js';
 import { globalStats, totalMinutes, totalStudyDays } from '../core/stats.js';
 import { getTheme } from '../ui/theme.js';
 import { readLastBackup, fmtBackupTime } from '../features/backup.js';
 import { validWeights,replayHistory,fsrsSettings, MAX_FSRS_CARD_DAYS } from '../core/review/fsrs.js';
-import { runFullBackup, openBackupRestore } from '../features/full-backup.js';
+import { runFullBackup, openBackupRestore } from '../features/backup/index.js';
 
 let storageStatsRun = 0;
 
@@ -53,7 +54,7 @@ function renderSettings() {
   $('#view-settings').innerHTML =
     '<div class="page-head"><div><h1>设置与数据</h1>' +
     '<div class="sub">管理外观、学习目标、FSRS 复习调度、多端同步及完整数据备份。</div></div>' +
-    '<div class="head-actions">'+bookmark()+'<button class="btn primary" data-act="export-json">备份数据（JSON）</button></div></div>' +
+    '<div class="head-actions">'+bookmark()+'</div></div>' +
 
     (storageStatus.failed ? '<div class="card danger-zone" role="alert" style="margin-bottom:16px"><h3>本地数据读取失败</h3><p class="help" style="margin:8px 0">已暂停普通写入。请先保存原始数据，再导入有效备份。若浏览器禁用了存储，请先恢复访问权限并刷新。</p>' +
       (storageStatus.raw !== null ? '<button class="btn danger" data-act="export-raw">导出原始数据</button>' : '') + '</div>' : '') +
@@ -65,7 +66,7 @@ function renderSettings() {
           '<label class="field"><b>每日目标课时数</b>' +
             '<input type="number" id="setGoal" min="1" max="50" value="' + s.dailyGoal + '"></label>' +
           '<label class="field"><b>目标日期（可选）</b>' +
-            '<input type="date" id="setTarget" value="' + esc(s.targetDate) + '"></label>' +
+            '<input type="date" id="setTarget" value="' + esc(examDate(s)) + '"></label>' +
           '<div class="help">设置目标日期后，首页与学习计划会显示倒计时提醒。</div>' +
           '<div><button class="btn blue" data-act="save-settings">保存设置</button></div>' +
         '</div>' +
@@ -94,26 +95,28 @@ function renderSettings() {
         '<div class="form-grid">' +
           '<label class="field"><b>算法与错题复习调度</b><select id="setReviewMode">' +
             '<option value="fixed"' + (fsrs.mode === 'fixed' ? ' selected' : '') + '>固定间隔（1 / 3 / 7 / 14 / 30 天）</option>' +
-            '<option value="fsrs"' + (fsrs.mode === 'fsrs' ? ' selected' : '') + '>FSRS 智能复习（ts-fsrs 5.2.1）</option></select></label>' +
+            '<option value="fsrs"' + (fsrs.mode === 'fsrs' ? ' selected' : '') + '>FSRS 智能复习</option></select></label>' +
+          '<div id="fsParams" '+(fsrs.mode==='fsrs'?'':'hidden')+'><div class="form-grid">'+
           '<label><input type="checkbox" id="easyDays" '+(fsrs.easyDays?'checked':'')+'> 避开计划休息日</label>'+
           '<label><input type="checkbox" id="loadBalance" '+(fsrs.loadBalance?'checked':'')+'> 均衡每日负荷</label>'+
           '<label>每日复习上限（0 不限）<input type="number" min="0" max="500" id="reviewLimit" value="'+fsrs.dailyReviewLimit+'"></label>'+
           '<label>复习排序<select id="reviewSort">'+[['due','到期顺序'],['retrievability-desc','高回忆率优先'],['overdueness','逾期比例']].map(([v,l])=>'<option value="'+v+'" '+(v===fsrs.sortMode?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
-          '<label>个人 FSRS 参数（可选）<textarea id="fsWeights" rows="2">'+esc(fsrs.weights?.join(', ')||'')+'</textarea></label>'+
-          '<button class="btn" id="replayHistory">从现有复习历史初始化 FSRS 状态</button>'+
           '<label><input type="checkbox" id="setFuzz" '+(fsrs.enableFuzz?'checked':'')+'> FSRS 间隔微扰 · 分散集中到期的复习</label>' +
           '<div class="row"><label class="field"><b>目标记忆保持率</b><input type="number" id="setRetention" min="0.7" max="0.98" step="0.01" value="' + fsrs.requestRetention + '"></label>' +
             '<label class="field"><b>最大间隔（天）</b><input type="number" id="setMaxInterval" min="1" max="' + MAX_FSRS_CARD_DAYS + '" value="' + fsrs.maximumInterval + '"></label></div>' +
+          '<details><summary>高级 FSRS 参数与历史初始化</summary>'+
+          '<label>个人 FSRS 参数（可选）<textarea id="fsWeights" rows="2">'+esc(fsrs.weights?.join(', ')||'')+'</textarea></label>'+
+          '<button class="btn" id="replayHistory">从现有复习历史初始化 FSRS 状态</button>'+
+          '</details></div></div>'+
           '<div><button class="btn blue" id="saveReviewSettings">保存复习设置</button></div>' +
           '<div class="help">仅在主动切换后启用 FSRS；评分时展示下次复习日期、间隔、稳定度与难度，支持安全撤销。</div>' +
         '</div>' +
       '</div>' +
 
       '<div class="card"><div class="card-h"><h3>同步与账号</h3></div>' +
-        '<div class="help">同一账号自动同步课程进度、每日任务、时长笔记、算法与错题记录。按活跃度动态轮询（15–90 秒），失败指数退避并多标签协调。离线修改保存在本机，联网后自动合并。' + (lastSync ? '<br>最近成功同步：<b>' + fmtBackupTime(lastSync) + '</b>' : '') + '<br>' +
+        '<div class="help">同一账号自动同步课程进度、每日任务、时长笔记、算法与错题记录。网络不稳定时会自动重试。离线修改保存在本机，联网后自动合并。' + (lastSync ? '<br>最近成功同步：<b>' + fmtBackupTime(lastSync) + '</b>' : '') + '<br>' +
         '本地文件、文件夹授权与主题偏好保留在当前设备。微信读书只读 API Key 仅存于账号云端，不进入备份文件。</div>' +
         '<div class="plan-actions" style="justify-content:flex-start">' +
-          '<label class="btn blue file-btn">合并本地备份<input id="mergeFile" type="file" accept=".json,application/json" hidden></label>' +
           '<button id="historyList" class="btn">云端历史版本</button>' +
           '<button id="installApp" class="btn">添加到桌面</button>' +
           '<button id="oldConflict" class="btn sm ghost" ' + (ui.hasSyncBackup ? '' : 'hidden') + '>下载上次冲突的两份备份</button>' +
@@ -124,21 +127,24 @@ function renderSettings() {
     '<div class="settings-section-title">数据容量、备份与恢复</div>' +
     '<div class="settings-grid" style="margin-top:0">' +
       '<div class="card"><div class="card-h"><h3>数据存储与容量</h3><button class="btn sm ghost" id="storageRefresh">刷新统计</button></div>' + archiveControls() + '<p id="attachmentUsage"></p><button class="btn" id="cleanImages">清理超过一天的未引用图片</button>' +
+          '<div class="kv"><span>课程数量</span><b>' + g.courses + ' 门</b></div>' +
+          '<div class="kv"><span>已完成 / 课时总数</span><b>' + g.done + ' / ' + g.total + ' 节（' + g.pct + '%）</b></div>' +
+          '<div class="kv"><span>累计学习天数 / 时长</span><b>' + totalStudyDays() + ' 天 · ' + totalMinutes() + ' 分钟</b></div>' +
+          '<div class="kv"><span>数据创建于</span><b>' + (state.createdAt ? fmtCn(dstr(new Date(state.createdAt))) : '-') + '</b></div>' +
         '<div id="snapshotSize" class="help"></div>'+
         '<div id="storageStatsBody" class="storage-stats"><p class="help">正在统计本地与云端占用…</p></div>' +
-        '<p class="help" style="margin-top:10px">本地占用来自浏览器实际存储；云端大小来自当前账号业务备份数据，不含密钥。</p>' +
+        '<p class="help" style="margin-top:10px">本地占用来自浏览器实际存储；云端大小按当前账号记录和附件估算，不含密钥。</p>' +
       '</div>' +
 
       '<div class="form-grid">' +
-        '<div class="card"><div class="card-h"><h3>完整 ZIP 备份与恢复</h3><span class="hint">SHA-256 完整性校验</span></div>' +
+        '<div class="card"><div class="card-h"><h3>备份与恢复中心</h3><span class="hint">SHA-256 完整性校验</span></div>' +
           '<div class="form-grid">' +
             '<div class="row"><button class="btn primary" id="fullBackupBtn">下载完整 ZIP 备份</button><button class="btn" id="backupRestoreBtn">从 ZIP 恢复…</button><button class="btn" data-bd="settings">百度网盘</button><button class="btn" data-bd="upload">同步至百度网盘</button><button class="btn" data-bd="history">网盘备份历史</button></div>' +
             '<div class="help">包含学习记录、历史版本、健康日报、Anki 快照、微信读书缓存（不含 API Key）、错题中心、FSRS、计划与报告。恢复采用向导流程，先校验清单、自动保存恢复前安全快照，再执行事务写入。</div>' +
           '</div>' +
-        '</div>' +
-
-        '<div class="card"><div class="card-h"><h3>JSON 备份与导出</h3></div>' +
+          '<details class="settings-compat"><summary>兼容格式（JSON / Markdown）</summary>'+
           '<div class="form-grid">' +
+          '<label class="btn blue file-btn">合并本地备份<input id="mergeFile" type="file" accept=".json,application/json" hidden></label>' +
             '<div class="row">' +
               '<button class="btn blue" data-act="export-json">下载 JSON 备份</button>' +
               '<button class="btn" data-act="export-md">导出 Markdown 总结</button>' +
@@ -146,20 +152,15 @@ function renderSettings() {
             '<label class="btn file-btn" style="justify-content:center">恢复备份（导入 JSON）<input type="file" id="importFile" accept=".json,application/json"></label>' +
             '<div class="help">上次备份：<b>' + backupText + '</b>。导入 JSON 将覆盖当前账号学习数据，建议先导出备份。</div>' +
           '</div>' +
+          '</details>'+
         '</div>' +
 
-        '<div class="card"><div class="card-h"><h3>数据概览</h3></div>' +
-          '<div class="kv"><span>课程数量</span><b>' + g.courses + ' 门</b></div>' +
-          '<div class="kv"><span>课时总数 / 已完成</span><b>' + g.done + ' / ' + g.total + ' 节（' + g.pct + '%）</b></div>' +
-          '<div class="kv"><span>累计学习天数 / 时长</span><b>' + totalStudyDays() + ' 天 · ' + totalMinutes() + ' 分钟</b></div>' +
-          '<div class="kv"><span>数据创建于</span><b>' + (state.createdAt ? fmtCn(dstr(new Date(state.createdAt))) : '-') + '</b></div>' +
-        '</div>' +
       '</div>' +
     '</div>' +
 
     '<div class="settings-section-title">使用帮助与危险操作</div>' +
     '<div class="settings-grid" style="margin-top:0">' +
-      '<div class="card"><div class="card-h"><h3>快速上手</h3></div>' +
+      '<details class="card"><summary>快速上手</summary>' +
         '<div class="help" style="line-height:1.9">' +
           '1. 在「课程库」添加课程，支持粘贴 B 站链接导入选集或批量粘贴目录；<br>' +
           '2. 每日在「今日学习」启动专注计时、勾选任务、记录时长与笔记；<br>' +
@@ -167,7 +168,7 @@ function renderSettings() {
           '4. 使用快捷键 Ctrl / Cmd + K 随时全文检索课程、笔记与题解；<br>' +
           '5. 定期导出完整 ZIP 备份，换设备前确认顶部显示「已同步」。' +
         '</div>' +
-      '</div>' +
+      '</details>' +
 
       '<div class="card danger-zone"><div class="card-h"><h3>危险操作</h3><span class="tag bad">谨慎执行</span></div>' +
         '<div class="form-grid">' +
@@ -183,9 +184,6 @@ function renderSettings() {
 async function hydrateStorageStats() {
   const box = document.getElementById('storageStatsBody');
   const info=document.getElementById('attachmentUsage');
-  if(info)fetch('/api/attachments',{headers:{'X-Study-Account':document.documentElement.dataset.account}}).then(r=>r.json()).then(r=>{
-    if(r.quota)info.textContent='图片 '+r.count+' 张 · '+(r.used/1048576).toFixed(2)+' / '+(r.quota/1048576)+' MB';
-  }).catch(()=>{});
   if (!box) return;
   const token = ++storageStatsRun;
   const sizeBox=document.getElementById('snapshotSize');
@@ -194,6 +192,7 @@ async function hydrateStorageStats() {
     new Response(gzip).blob().then(blob=>{
       if(token!==storageStatsRun)return;
       const pct=blob.size/18000;
+      if(pct>=80)warnSize();
       sizeBox.innerHTML='<p>学习快照压缩估算 · '+(blob.size/1e6).toFixed(3)+' / 1.8 MB（'+pct.toFixed(1)+'%）</p>'+
         '<progress aria-label="快照容量" value="'+Math.min(100,pct)+'" max="100"></progress>'+
         (pct>85?'<b class="tag bad">建议导出完整备份并归档清理</b>':pct>70?'<b class="tag gold">容量已超过 70%，请留意备份</b>':'');
@@ -209,22 +208,23 @@ async function hydrateStorageStats() {
   try { if (navigator.storage?.estimate) { const est = await navigator.storage.estimate(); usage = est.usage; quota = est.quota; indexedText = (usage / 1048576).toFixed(2) + ' MB' + (quota ? ' / ' + (quota / 1048576).toFixed(0) + ' MB' : ''); } } catch { /* 忽略 */ }
   let cloud = null, cloudErr = '';
   try {
-    const res = await fetch('/api/backup', { cache: 'no-store', credentials: 'same-origin' });
-    if (res.ok) { const text = await res.text(); cloud = JSON.parse(text); cloud.cloudBytes = byteLen(text); } else cloudErr = res.status === 401 ? '登录状态已失效' : ('HTTP ' + res.status);
+    const res = await fetch('/api/backup?summary=1', { headers:{'X-Study-Account':document.documentElement.dataset.account}, cache: 'no-store', credentials: 'same-origin' });
+    if (res.ok) { cloud = await res.json(); } else cloudErr = res.status === 401 ? '登录状态已失效' : '暂时无法连接，请刷新统计';
   } catch { cloudErr = '暂时无法读取云端备份数据'; }
   if (token !== storageStatsRun) return;
-  const mods = cloud?.modules || {};
+  if(info)info.textContent=cloud?'图片 '+cloud.attachmentsCount+' 张 · '+(cloud.attachmentsBytes/1048576).toFixed(2)+' / '+(cloud.attachmentsQuota/1048576)+' MB':'图片用量暂不可用';
+  const mods = cloud || {};
   const wr = mods.weread || {};
   const rows = [
     ['本地 localStorage 占用', (localBytes / 1024).toFixed(1) + ' KB', '共 ' + keys + ' 个键'],
     ['本地学习数据 JSON 大小', (stateBytes / 1024).toFixed(1) + ' KB', '课程 ' + state.courses.length + ' 门 · 记录 ' + Object.keys(state.days).length + ' 天'],
     ['IndexedDB / 浏览器已用', indexedText, usage == null ? '浏览器未提供估算' : '含本地文件与缓存'],
-    ['云端业务备份数据大小', cloud ? ((cloud.cloudBytes || 0) / 1024).toFixed(1) + ' KB' : '暂不可用', cloudErr || ('历史版本 ' + ((mods.history || []).length) + ' 个')],
-    ['云端学习记录版本', cloud && mods.study ? ('revision ' + (mods.study.revision || 0)) : '暂不可用', cloud && mods.study && mods.study.updatedAt ? fmtBackupTime(mods.study.updatedAt) : '无云端记录'],
-    ['云端历史版本数量', cloud ? String((mods.history || []).length) : '暂不可用', '最多保留最近 31 个版本'],
-    ['健康日报数量', cloud ? String((mods.health || []).length) + ' 天' : '暂不可用', cloud ? '来自当前账号云端' : '需登录并联网'],
-    ['Anki 统计快照', cloud ? (mods.anki ? '可用' : '暂无') : '暂不可用', cloud && mods.anki ? ('采集于 ' + fmtBackupTime(mods.anki.collected)) : '尚未同步'],
-    ['微信读书书架 / 缓存笔记', cloud ? (wr.connected ? ((wr.shelf?.books || []).length) + ' 本 / ' + ((wr.notes || []).length) + ' 本缓存' : (wr.connected === false ? '未连接' : '暂不可用')) : '暂不可用', cloud && wr.connected ? ('划线想法分块 ' + ((wr.chunks || []).length) + ' 个 · 进度 ' + ((wr.progress || []).length) + ' 本') : ''],
+    ['云端数据估算', cloud ? ((cloud.totalApproxBytes) / 1024).toFixed(1) + ' KB' : '暂不可用', cloudErr || ('历史版本 ' + mods.historyCount + ' 个')],
+    ['云端学习记录版本', cloud && mods.study ? ('第 ' + mods.study.revision+' 版') : '暂不可用', cloud && mods.study && mods.study.updatedAt ? fmtBackupTime(mods.study.updatedAt) : '无云端记录'],
+    ['云端历史版本数量', cloud ? String(mods.historyCount) : '暂不可用', '最多保留最近 31 个版本'],
+    ['健康日报数量', cloud ? String(mods.healthCount) + ' 天' : '暂不可用', cloud ? '来自当前账号云端' : '需登录并联网'],
+    ['Anki 统计快照', cloud ? (mods.anki?.available ? '可用' : '暂无') : '暂不可用', cloud && mods.anki?.available ? ('采集于 ' + fmtBackupTime(mods.anki.collected)) : '尚未同步'],
+    ['微信读书书架 / 缓存笔记', cloud ? (wr.connected ? wr.shelfCount + ' 本 / ' + wr.notesCount + ' 本缓存' : (wr.connected === false ? '未连接' : '暂不可用')) : '暂不可用', cloud && wr.connected ? ('划线想法分块 ' + wr.chunksCount + ' 个 · 进度 ' + wr.progressCount + ' 本') : ''],
     ['本地错题中心', allMistakeCount() + ' 道', '含算法题 ' + ankiCounts + ' 道与自定义错题'],
     ['最新备份时间', readLastBackup() ? fmtBackupTime(readLastBackup()) : '还没有备份过', '备份按钮/完整 ZIP 都会更新'],
     ['最近成功同步', lastSync ? fmtBackupTime(lastSync) : '尚未记录', '本地/云端自动同步']
@@ -237,6 +237,11 @@ document.getElementById('view-settings').addEventListener('click', e => {
   if (!b) return;
   if (b.id === 'saveReviewSettings') {
     const mode = document.getElementById('setReviewMode')?.value === 'fsrs' ? 'fsrs' : 'fixed';
+    if(mode==='fixed'){
+      state.settings.fsrs={...state.settings.fsrs,mode};
+      if(save()){toast('已使用固定间隔复习','ok');renderSettings();}
+      return;
+    }
     const retention = Number(document.getElementById('setRetention')?.value);
     const maxInterval = Number(document.getElementById('setMaxInterval')?.value);
     if (!Number.isFinite(retention) || retention < 0.7 || retention > 0.98) { toast('目标记忆保持率需在 0.70 到 0.98 之间', 'err'); return; }
@@ -247,7 +252,7 @@ document.getElementById('view-settings').addEventListener('click', e => {
     if(raw&&!validWeights(weights))return toast('请输入 17、19 或 21 个有效参数','err');
     if(!Number.isInteger(dailyReviewLimit)||dailyReviewLimit<0||dailyReviewLimit>500)return toast('请输入 0 到 500 的整数','err');
     state.settings.fsrs = {dailyReviewLimit,sortMode:document.getElementById('reviewSort').value,easyDays:document.getElementById('easyDays').checked,loadBalance:document.getElementById('loadBalance').checked,...(raw?{weights}:{}), mode, requestRetention: retention, maximumInterval: maxInterval, enableFuzz: document.getElementById("setFuzz").checked };
-    if (save()) { toast('复习设置已保存：' + (mode === 'fsrs' ? 'FSRS 智能复习' : '固定间隔'), 'ok'); renderSettings(); }
+    if (save()) { toast('已启用 FSRS 智能复习', 'ok'); renderSettings(); }
     return;
   }
   if (b.id === 'fullBackupBtn') { runFullBackup(); return; }
@@ -272,4 +277,6 @@ export {
   renderSettings
 };
 
-document.addEventListener('click',e=>{if(e.target.closest('#fullBackupReminder'))runFullBackup();});
+document.getElementById('view-settings').addEventListener('change',e=>{
+  if(e.target.id==='setReviewMode')$('#fsParams').hidden=e.target.value!=='fsrs';
+});

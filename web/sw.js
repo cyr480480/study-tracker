@@ -7,7 +7,9 @@ async function install(){
   if(data.buildId!==version)throw Error('Build changed');
   const cache=await caches.open(name);
   paths=new Set(data.files);
-  await cache.addAll([shell,...data.files.filter(p=>!p.includes('/katex/')&&!p.endsWith('.wasm'))]);
+  const core=data.core||data.files.filter(p=>p.endsWith('.css')&&!p.includes('/katex/')||p.startsWith('/js/')&&!p.includes('/chunk-')||/\/main-.*\.js$/.test(p));
+  await cache.addAll([shell,...core]);
+  await Promise.allSettled(data.files.filter(p=>!core.includes(p)&&p!==shell&&!p.includes('/katex/')&&!p.endsWith('.wasm')).map(p=>cache.add(p)));
   await cache.put(manifest,response);
   await self.skipWaiting();
 }
@@ -20,8 +22,12 @@ self.addEventListener('message',e=>{
   if(e.data?.type==='CLEAR_SHELL_CACHE')e.waitUntil(clear(true).then(()=>e.data.logout?null:install()));
 });
 async function navigate(request){
-  try{return await fetch(request,{signal:AbortSignal.timeout(8000)});}
-  catch{return await (await caches.open(name)).match(shell)||Response.error();}
+  let res;
+  try{
+    res=await fetch(request,{signal:AbortSignal.timeout(5000)});
+    if(res.status<500)return res;
+  }catch{/* 离线时继续使用本地数据 */}
+  return await (await caches.open(name)).match(shell)||res||Response.error();
 }
 async function asset(event,path){
   const cache=await caches.open(name);

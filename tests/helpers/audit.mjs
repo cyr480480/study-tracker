@@ -1,5 +1,5 @@
-import {fixture} from './tests/db.mjs'
-import {client,baseState} from './tests/v182-helpers.mjs'
+import {fixture} from '../db.mjs'
+import {client,baseState} from '../v182-helpers.mjs'
 for (const race of [false,true]) {
  const e=fixture(), c=client(e), u='sim'
  await c.putStudy(u,baseState())

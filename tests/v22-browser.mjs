@@ -69,13 +69,13 @@ try{
   await page.goto(origin+'/#/courses');
   await page.click('.ep-t[data-id="ep"]');
   assert.match(await page.getAttribute('.ts-link','href'),/t=3725/);
-  await page.click('[data-ep-timer="ep"]');await page.waitForSelector('#focusBar');
+  await page.click('.is-next [data-ep-timer="ep"]');await page.waitForSelector('#focusBar');
   assert.match(page.url(),/#\/courses/);
   await page.evaluate(()=>{const k='java-learning-tracker/v1/focus',t=JSON.parse(localStorage.getItem(k));t.start-=125000;localStorage.setItem(k,JSON.stringify(t));});
   await page.click('#focusBar button:last-child');await page.fill('#reflection','已复盘');await page.click(ok);
   const d=Object.values((await read()).days).find(day=>day.focusSessions?.length);
   assert.equal(d.minutes,2);assert.equal(d.focusSessions[0].subject,'math');assert.equal(d.focusSessions[0].label,'极限');
-  await go('analytics');await page.waitForSelector('#view-analytics :text("高数 2 分钟")');
+  await go('analytics');await page.waitForSelector('#view-analytics [aria-label="高数 2 · 100%"]');
   await go('plan');await page.click('#planLayout');await page.waitForSelector('#planLayout:text("列表")');
   await go('courses');await page.click('[data-disk="course"]:not([data-cid])');
   await page.waitForSelector('[data-pick]');await page.click('#diskImport');

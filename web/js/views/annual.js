@@ -1,3 +1,5 @@
+import {remoteRead,invalidate,loadInsights} from '../core/remote-cache.js';
+import {analysisTabs,retryHint} from '../ui/analysis-tabs.js';
 /* 年度学习报告：热力图、年度模块汇总、Canvas 长图/横向导出、Markdown 与打印。 */
 import { withArchives } from '../core/archives.js';
 let state;
@@ -13,29 +15,19 @@ const an={year:'',metric:'minutes',loading:false,data:null,loadedAt:0,privacy:{h
 async function fetchHealthYear(year){
   const rows=[];let cursor='';
   for(let i=0;i<12;i++){
-    const r=await fetch('/api/health?year='+encodeURIComponent(year)+'&limit=400'+(cursor?'&cursor='+encodeURIComponent(cursor):''),{cache:'no-store'});
-    if(!r.ok)break;
+    const r=await remoteRead('/api/health?year='+encodeURIComponent(year)+'&limit=400'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
     const j=await r.json();
     if(Array.isArray(j)){rows.push(...j);break;}
-    if(!j||!Array.isArray(j.rows))break;
+    if(!j||!Array.isArray(j.rows))throw Error('健康记录格式异常');
     rows.push(...j.rows);
     if(!j.nextCursor)break;
     cursor=j.nextCursor;
   }
   return rows;
 }
-let generation=0;
-async function fetchExtra(){
-  const ticket=++generation;
-  an.loading=true;
-  const safe=p=>p.then(r=>r.ok?r.json():null).catch(()=>null);
+function fetchExtra(channel=''){
   const year=Number(an.year)||Number(todayStr().slice(0,4));
-  try{
-    const [health,anki,weread]=await Promise.all([fetchHealthYear(year).catch(()=>[]),safe(fetch('/api/anki',{cache:'no-store'})),safe(fetch('/api/weread',{cache:'no-store'}))]);
-    if(ticket!==generation)return;
-    an.data={health:Array.isArray(health)?health:[],anki:anki||null,weread:weread||null};an.loadedAt=Date.now();
-  }catch{if(ticket!==generation)return;an.data={health:[],anki:null,weread:null};}
-  an.loading=false;if(ui.view==='annual')renderAnnual();
+  return loadInsights(an,()=>fetchHealthYear(year),()=>{if(ui.view==='annual')renderAnnual();},channel);
 }
 function metricLabel(m){return m==='minutes'?'学习时长':m==='episodes'?'完成课时':'刷题数';}
 function heatLevel(v,max){if(!v)return 0;const ratio=v/Math.max(1,max);return ratio>0.75?4:ratio>0.5?3:ratio>0.25?2:1;}
@@ -89,30 +81,30 @@ function renderBody(r){
         <p class="help">高频知识点：${algo.topTopics.map(([k,v])=>esc(k)+' '+v).join('、')||'暂无'}；高频错因：${algo.topReasons.map(([k,v])=>esc(k)+' '+v).join('、')||'暂无'}。</p></section>
     </div>
     <section class="card ann-card"><div class="card-h"><h3>年度阅读书墙</h3><span class="hint">${read.available?'来自微信读书缓存快照':'暂无数据'}</span></div>
-      ${read.available?`<div class="ann-shelf">${read.booksThisYear.slice(0,12).map(b=>`<div class="ann-book"><span class="ann-cover" style="background:${b.cover?'#222':'var(--soft-3)'}">${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<b>'+esc((b.title||'书').slice(0,1))+'</b>'}</span><div><b title="${esc(b.title)}">${esc(b.title)}</b><small>${esc(b.author||'')}</small><em>${b.finished?'已读完':(b.last?'最近阅读':'在读')}${b.progress?.percent!=null?' · '+esc(b.progress.percent)+'%':''}</em></div></div>`).join('')}</div>
+      ${retryHint(an,'weread')||(read.available?`<div class="ann-shelf">${read.booksThisYear.slice(0,12).map(b=>`<div class="ann-book"><span class="ann-cover" style="background:${b.cover?'#222':'var(--soft-3)'}">${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<b>'+esc((b.title||'书').slice(0,1))+'</b>'}</span><div><b title="${esc(b.title)}">${esc(b.title)}</b><small>${esc(b.author||'')}</small><em>${b.finished?'已读完':(b.last?'最近阅读':'在读')}${b.progress?.percent!=null?' · '+esc(b.progress.percent)+'%':''}</em></div></div>`).join('')}</div>
         <div class="study-metrics"><div>本年度最近阅读<b>${read.booksThisYear.length} 本</b></div><div>书架总数<b>${read.shelfCount} 本</b></div><div>年度阅读时长<b>${read.yearSeconds==null?'暂无该年快照':Math.round(read.yearSeconds/60)+' 分钟'}</b></div><div>缓存笔记计数<b>${read.notesCached}</b></div></div>
-        <p class="help">${esc(read.note)} 无法确定读完日期的书籍不会冒充年度读完。</p>`:`<p class="help">${esc(read.note)} 年度阅读书墙仅在连接微信读书并读取到缓存书架后展示；不会把累计书架全部当作当年阅读。</p>`}</section>
+        <p class="help">${esc(read.note)} 无法确定读完日期的书籍不会冒充年度读完。</p>`:`<p class="help">${esc(read.note)} 年度阅读书墙仅在连接微信读书并读取到缓存书架后展示；不会把累计书架全部当作当年阅读。</p>`)}</section>
     <div class="plan-grid">
       <section class="card"><div class="card-h"><h3>年度 Anki 报告</h3></div>
-        ${anki.available?`<div class="study-metrics"><div>全年作答<b>${anki.answers} 次</b></div><div>全年用时<b>${Math.round(anki.ms/60000)} 分钟</b></div><div>有效天数<b>${anki.days} 天</b></div><div>最活跃月份<b>${anki.bestMonth?anki.bestMonth[0]+' 月（'+anki.bestMonth[1]+' 次）':'—'}</b></div></div>
-        ${bars(['重来','困难','良好','简单'].map((l,i)=>[l,anki.ratings[i]]),'#4f8ff7')}<p class="help">${esc(anki.note)}</p>`:`<p class="help">${esc(anki.note)}</p>`}</section>
+        ${retryHint(an,'anki')||(anki.available?`<div class="study-metrics"><div>全年作答<b>${anki.answers} 次</b></div><div>全年用时<b>${Math.round(anki.ms/60000)} 分钟</b></div><div>有效天数<b>${anki.days} 天</b></div><div>最活跃月份<b>${anki.bestMonth?anki.bestMonth[0]+' 月（'+anki.bestMonth[1]+' 次）':'—'}</b></div></div>
+        ${bars(['重来','困难','良好','简单'].map((l,i)=>[l,anki.ratings[i]]),'#4f8ff7')}<p class="help">${esc(anki.note)}</p>`:`<p class="help">${esc(anki.note)}</p>`)}</section>
       <section class="card"><div class="card-h"><h3>年度健康与生活回顾</h3></div>
-        ${health.available?`<div class="study-metrics"><div>健康记录<b>${health.days} 天</b></div><div>平均睡眠<b>${health.avgSleep==null?'—':health.avgSleep.toFixed(1)+' h'}</b></div><div>睡眠评分<b>${health.avgScore==null?'—':Math.round(health.avgScore)}</b></div><div>平均步数<b>${health.avgSteps==null?'—':Math.round(health.avgSteps)}</b></div></div><p class="help">${esc(health.note)} 仅描述已保存记录，不提供医疗诊断。</p>`:`<p class="help">${esc(health.note)}</p>`}</section>
+        ${retryHint(an,'health')||(health.available?`<div class="study-metrics"><div>健康记录<b>${health.days} 天</b></div><div>平均睡眠<b>${health.avgSleep==null?'—':health.avgSleep.toFixed(1)+' h'}</b></div><div>睡眠评分<b>${health.avgScore==null?'—':Math.round(health.avgScore)}</b></div><div>平均步数<b>${health.avgSteps==null?'—':Math.round(health.avgSteps)}</b></div></div><p class="help">${esc(health.note)} 仅描述已保存记录，不提供医疗诊断。</p>`:`<p class="help">${esc(health.note)}</p>`)}</section>
     </div>
     <p class="help ann-coverage">${esc(r.coverage.note)}</p>`;
 }
 export function renderAnnual(){
   state=withArchives(hotState,()=>{if(ui.view==='annual')renderAnnual();});
   const el=document.getElementById('view-annual');if(!el)return;
-  if(!an.data&&!an.loading)fetchExtra();
+  if((!an.data||Date.now()-an.loadedAt>60000)&&!an.loading)fetchExtra();
   const current=Number(todayStr().slice(0,4));const year=Number(an.year)||current;
   const r=annualReport(state,year,{health:an.data?.health||[],anki:an.data?.anki||null,weread:an.data?.weread||null});
   if(an.year!==String(year))an.year=String(year);
   an.lastReport=r;
   const years=[];const minYear=Math.min(current-3,...Object.keys(state.days||{}).map(k=>Number(k.slice(0,4))).filter(Number.isFinite));
   for(let y=current;y>=Math.max(2018,Math.min(minYear||current,current-5));y--)years.push(y);
-  el.innerHTML=`<div class="page-head"><div><h1>年度报告</h1><div class="sub">精选年度回顾：只汇总真实学习记录，支持手机长图与 Markdown 导出。</div></div>
-    <div class="head-actions"><select id="annYear" aria-label="选择年份">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y} 年</option>`).join('')}</select><button class="btn" id="annMd">导出 Markdown</button><button class="btn" id="annObs">导出 Obsidian</button><button class="btn" id="annPdf">下载 PDF</button><button class="btn" id="annPrint">打印</button><button class="btn primary" id="annLong">下载手机长图</button><button class="btn blue" id="annWide">下载横向总结图</button><button class="btn" id="annSeg">下载分段图</button></div></div>
+  el.innerHTML=analysisTabs('annual')+`<div class="page-head"><div><h1>年度报告</h1><div class="sub">精选年度回顾：只汇总真实学习记录，支持手机长图与 Markdown 导出。</div></div>
+    <div class="head-actions"><select id="annYear" aria-label="选择年份">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y} 年</option>`).join('')}</select><button class="btn primary" id="annLong">下载手机长图</button><details class="action-menu"><summary class="btn">更多导出 ▾</summary><div><button class="btn" id="annMd">导出 Markdown</button><button class="btn" id="annObs">导出 Obsidian</button><button class="btn" id="annPdf">下载 PDF</button><button class="btn" id="annPrint">打印</button><button class="btn blue" id="annWide">下载横向总结图</button><button class="btn" id="annSeg">下载分段图</button></div></details></div></div>
     <section class="card ann-hero"><div class="ann-hero-main"><span class="ann-year">${r.year}</span><h2>${oLine(r)}</h2><p>${r.leap?'闰年 366 天':'平年 365 天'} · 截止 ${todayStr()}</p></div>
       <div class="ann-privacy"><b>导出隐私选项</b><label><input type="checkbox" data-ann-privacy="health" ${an.privacy.health?'checked':''}> 隐藏健康信息</label><label><input type="checkbox" data-ann-privacy="course" ${an.privacy.course?'checked':''}> 隐藏详细课程名称</label><span class="hint">导出时生效，封面缺失或跨域时自动使用文字占位。</span></div></section>
     ${renderBody(r)}`;
@@ -252,14 +244,15 @@ export async function exportAnnualObsidian(report,privacy=an.privacy){
   return {note:note.filename,attachment:note.attachmentPath,files:[note.filename,note.attachmentPath],bytes:zipped.length};
 }
 
-document.addEventListener('change',e=>{
+document.getElementById('view-annual').addEventListener('change',e=>{
   if(ui.view!=='annual')return;
-  if(e.target.id==='annYear'){an.year=e.target.value;an.data=null;an.loading=false;renderAnnual();}
+  if(e.target.id==='annYear'){an.year=e.target.value;an.data=null;an.errors=null;an.loading=false;renderAnnual();}
   if(e.target.dataset?.annPrivacy){an.privacy[e.target.dataset.annPrivacy]=e.target.checked;}
 });
-document.addEventListener('click',e=>{
+document.getElementById('view-annual').addEventListener('click',e=>{
   if(ui.view!=='annual')return;
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.retry){invalidate(b.dataset.retry);fetchExtra(b.dataset.retry);return;}
   if(b.id==='saveYearTarget'){
     const input=document.getElementById('yearTarget');
     if(!Number.isInteger(input.valueAsNumber)||!input.reportValidity()){toast('请输入有效分钟数','err');return;}
@@ -279,3 +272,4 @@ document.addEventListener('click',e=>{
   if(b.id==='annWide'&&r){const c=drawAnnual(r,1920,1080,'wide',an.privacy);downloadCanvas(c,'年度学习报告-'+r.year+'-横向.png');return;}
   if(b.id==='annSeg'){if(r){b.disabled=true;exportAnnualSegments(r,an.privacy).then(x=>toast('已导出分段图（共 '+x.segments+' 段）','ok')).catch(e=>toast('分段图导出失败：'+e.message,'err')).finally(()=>{b.disabled=false;});}return;}
 });
+window.addEventListener('study-account-changed',()=>{Object.assign(an,{ticket:null,loading:false,data:null,loadedAt:0,lastReport:null,errors:null});});

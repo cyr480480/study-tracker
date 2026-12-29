@@ -27,6 +27,14 @@
     "web/js/core/links.js",
     "shared/merge-engine.js",
     "web/js/ui/morph.js",
-    "web/js/features/sync-merge.js"
+    "web/js/features/sync-merge.js",
+    "server/github-dispatch.js",
+    "server/crypto.js",
+    "server/http.js",
+    "web/js/core/remote-cache.js",
+    "web/js/core/plan.js",
+    "web/js/core/duration.js",
+    "web/js/core/archives.js",
+    "web/js/core/account-scope.js"
   ]
 }

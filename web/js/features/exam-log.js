@@ -1,3 +1,5 @@
+import {addReview} from './links.js';
+import {examDate,setExamDate} from '../core/exam-date.js';
 import {state,save,ui} from '../core/store.js';
 import {examSubject} from '../core/config.js';
 import {todayStr,shiftDay,parseday,weekdayIndex,esc,toast,uid} from '../core/util.js';
@@ -31,7 +33,7 @@ export function examDashboard(subject){
   const logs=state.examLogs.filter(e=>e.subject===id).sort((a,b)=>b.date.localeCompare(a.date));
   const week=logs.filter(e=>e.date>=monday&&e.date<=today);
   const plans=state.tasks.filter(t=>t.subject===id&&t.date>=monday&&t.date<=shiftDay(monday,6)).sort((a,b)=>a.date.localeCompare(b.date));
-  const target=state.settings.targetDate;
+  const target=examDate(state.settings);
   const left=target?Math.round((parseday(target)-parseday(today))/86400000):null;
   const filter=ui.examFilter?.id===id?ui.examFilter.kind:'全部';
   const list=logs.filter(e=>filter==='全部'||e.kind===filter);
@@ -48,7 +50,7 @@ export function examDashboard(subject){
     <div class="journal-rows">${list.map(e=>`<details class="study-detail" data-log="${esc(e.id)}"><summary>${e.date.slice(5)} · ${esc(e.kind)} · ${esc(e.title)} ${e.fixed?'✓ 已掌握':''}</summary>
       <p>${e.date} · ${esc(e.stage)} · ${esc(e.topic)} · ${e.minutes} 分钟 ${e.words?' · '+e.words+' 词':''} ${e.total?' · '+e.correct+'/'+e.total+' 正确':''} ${e.score!=null?' · '+e.score+' 分':''}</p>
       <p class="study-note">${esc(e.note)}</p>
-      ${e.kind==='错题'?`<button class="btn sm blue" data-log-op="retry">重做 · 已练 ${1+(e.retries||0)} 次</button><button class="btn sm" data-log-op="fixed">${e.fixed?'重回错题本':'标记掌握'}</button>`:''}
+      ${e.kind==='错题'?`<button class="btn sm blue" data-log-op="review">加入错题中心（FSRS）</button><button class="btn sm blue" data-log-op="retry">重做 · 已练 ${1+(e.retries||0)} 次</button><button class="btn sm" data-log-op="fixed">${e.fixed?'重回错题本':'标记掌握'}</button>`:''}
       <button class="btn sm" data-log-op="edit">编辑</button> <button class="btn sm ghost" data-log-op="delete">删除</button></details>`).join('')||'<div class="help">还没有这类记录。可以记下错因、公式、真题成绩或复习收获。</div>'}</div>
     </section>`;
 }
@@ -88,19 +90,23 @@ document.addEventListener('click',e=>{
   if(b.id==='examDate'||b.id==='examPlan'){
     const plan=b.id==='examPlan';
     openModal({title:plan?s.name+' · 安排学习任务':'考试日期',body:`<div class="form-grid">
-      <input type="date" id="examWhen" aria-label="日期" value="${plan?todayStr():state.settings.targetDate||todayStr()}">
+      <input type="date" id="examWhen" aria-label="日期" value="${plan?todayStr():esc(examDate(state.settings))}">
       ${plan?'<input id="examTask" placeholder="任务内容" maxlength="90"><div class="help">到期当天自动出现在首页。当前页面显示本周计划。</div>':'<div class="help">与首页的目标日期共用。</div>'}</div>`,onOk(){
         const date=document.getElementById('examWhen').value;
         const title=document.getElementById('examTask')?.value.trim();
-        if(!date||plan&&!title){toast('请填写完整','err');return false;}
+        if(plan&&(!date||!title)){toast('请填写完整','err');return false;}
         if(plan)state.tasks.push({id:uid('task'),title:s.name+' · '+title,date,done:false,subject:s.id});
-        else state.settings.targetDate=date;
+        else setExamDate(state.settings,date);
         if(!save())return false;closeModal();render();toast('已保存','ok');
       }});
   }
   const op=b.dataset.logOp;
   if(!op)return;
   const entry=state.examLogs.find(l=>l.id===b.closest('[data-log]').dataset.log);
+  if(op==='review'&&entry?.kind==='错题'){
+    const source='考研错题 · '+entry.id;
+    return addReview({source,title:entry.title,subject:entry.subject,topic:entry.topic,note:entry.note},state.mistakes.find(m=>m.source===source));
+  }
   if(op==='edit')return edit(s,entry);
   if(op==='delete'){
     return askConfirm('删除这条分科记录？','此操作不可撤销。',()=>{

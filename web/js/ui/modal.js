@@ -13,7 +13,7 @@ import { findResource, isLocalRes } from '../features/library-data.js';
 import { fmtSize, openLocalFile, resetFolderModal } from '../features/local-files.js';
 import { openBiliImport, resetBili } from '../features/bili.js';
 import { refreshCourseList } from '../views/courses.js';
-import { historicalProblem } from '../views/algo.js';
+import { historicalProblem } from '../views/algo/index.js';
 import { render } from './shell.js';
 
 /* ---------------- 弹窗 ---------------- */

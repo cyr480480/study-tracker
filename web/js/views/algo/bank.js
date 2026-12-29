@@ -206,8 +206,6 @@ function renderAlgo(filterOnly = false) {
       '<div class="sub">点击次数或题名，展开本题心得。每次记录都会累加次数，同一天同一题只计入 1 道。</div></div>' +
       '<div class="head-actions">' +
         setPick +
-        '<a class="btn" href="https://programmercarl.com/" target="_blank" rel="noopener" title="代码随想录">代码随想录</a>' +
-        '<a class="btn" href="https://leetcode.cn/problemset/" target="_blank" rel="noopener" title="力扣题库">力扣题库</a>' +
         '<button type="button" class="btn" data-act="algo-anki" title="把错题导出到 Anki">Anki 错题</button>' +
         '<button type="button" class="btn primary" data-act="algo-add">+ 添加题目</button>' +
       '</div></div>' +

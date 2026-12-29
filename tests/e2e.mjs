@@ -182,8 +182,10 @@ try {
   await page.check('#ankiAll');
   check('全选恢复 2 题', await page.locator('#ankiExport [data-anki-id]:checked').count() === 2 && /已选 2 \/ 2 题/.test(await page.locator('#ankiCount').innerText()));
   const exportFile = path.join(artifactsDir, 'anki-export.json');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#modalFoot [data-act="modal-ok"]')]);
+  await page.click('details:has(#ankiJsonBtn) summary');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#ankiJsonBtn')]);
   await download.saveAs(exportFile);
+  await page.click('#modalFoot [data-act=close-modal]');
   check('下载文件名含日期', /^学习打卡-错题-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()), download.suggestedFilename());
   const exported = JSON.parse(fs.readFileSync(exportFile, 'utf8'));
   const card1 = exported.problems.find(p => p.title === '反转链表');
@@ -194,7 +196,9 @@ try {
   check('卡片标签含学习打卡 / 错题 / 知识标签', ['学习打卡', '算法错题', '错题', '链表'].every(t => card1.tags.includes(t)), card1.tags.join(','));
 
   // genanki 脚本：浏览器下载的 JSON → .apkg，并验证 sqlite 内容与可重复导入的稳定 GUID
-  const python = [process.env.PYTHON, process.env.LOCALAPPDATA ? process.env.LOCALAPPDATA + '/Programs/Python/Python312/python.exe' : '', 'python', 'python3'].filter(Boolean).find(p => p === 'python' || p === 'python3' || fs.existsSync(p));
+  const python = [process.env.PYTHON,'python','python3'].filter(Boolean).find(p=>{
+    try{execFileSync(p,['--version'],{stdio:'ignore'});return true;}catch{return false;}
+  });
   if (python) {
     const script = path.resolve('tools/anki-local/export_wrong.py');
     if (fs.existsSync(script)) {
@@ -577,7 +581,8 @@ print(json.dumps({'notes': len(notes), 'cards': cards, 'guids': [n[0] for n in n
   await waitVisibleText(extra.page,'#ankiPreview .anki-card-back',async text=>/Deque/.test(text || ''));
   await wait(300);
   await shot(extra.page, 'desktop-anki-builtin-light.png');
-  const [builtinDl] = await Promise.all([extra.page.waitForEvent('download'), extra.page.click('#modalFoot [data-act="modal-ok"]')]);
+  await extra.page.click('details:has(#ankiJsonBtn) summary');
+  const [builtinDl] = await Promise.all([extra.page.waitForEvent('download'), extra.page.click('#ankiJsonBtn')]);
   const builtinFile = path.join(artifactsDir, 'anki-builtin.json');
   await builtinDl.saveAs(builtinFile);
   const builtinExport = JSON.parse(fs.readFileSync(builtinFile, 'utf8'));

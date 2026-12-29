@@ -1,3 +1,4 @@
+import {examDate,setExamDate} from '../core/exam-date.js';
 import {lightDay} from '../features/light-day.js';
 /* 智能学习计划页面：今日 / 一周 / 参数设置与真实任务联动。 */
 import { state, ui, save } from '../core/store.js';
@@ -6,7 +7,7 @@ import { burndown, normalizePlan, generateDayPlan, weekPlan, togglePlanTask, loc
 import { startFocusTimer } from '../features/planner.js';
 
 const ps={tab:'today',weekStart:''};
-function planSettings(){return normalizePlan(state.settings.studyPlan);}
+function planSettings(){return normalizePlan({...state.settings.studyPlan,examDate:examDate(state.settings)});}
 function ensureWeek(){if(!ps.weekStart||ps.weekStart>todayStr()||ps.weekStart<shiftDay(todayStr(),-31))ps.weekStart=todayStr();}
 function taskRow(t,date,allTasks){
   const idx=allTasks.findIndex(x=>x.id===t.id);
@@ -79,6 +80,7 @@ function saveSettings(){
   raw.targets={};
   for(const inp of el.querySelectorAll('[data-plan-target]'))raw.targets[inp.dataset.planTarget]=Math.min(300,Number(inp.value)||0);
   state.settings.studyPlan=normalizePlan(raw);
+  setExamDate(state.settings,state.settings.studyPlan.examDate);
   if(!save())return;
   toast('计划设置已保存','ok');renderPlan();
 }
@@ -131,9 +133,9 @@ let showTime=false;
 function timeline(el,p,plan){
   const b=burndown(state,plan.date,p.examDate),box=document.createElement('section');
   box.className='card';
-  box.innerHTML='<button class="btn" id="planLayout">'+(showTime?'列表':'时间轴')+'</button><h3>考试燃尽预测</h3>剩余约 '+b.remaining+' 分钟（无时长按 25 分钟估算） · '+
+  box.innerHTML='<div class="card-h"><h3>考试燃尽预测</h3><button class="btn" id="planLayout">'+(showTime?'列表':'时间轴')+'</button></div>剩余约 '+b.remaining+' 分钟（无时长按 25 分钟估算） · '+
     (!b.remaining?'已完成':!b.rate?'近 14 天无学习时长，无法预测':'近 14 天日均 '+b.rate.toFixed(1)+' 分钟 · 预计完成 '+(b.finish||'超出日期范围'))+
-    (b.days&&b.horizon>0?'<svg role="img" aria-label="虚线为考试目标，实线为预测" viewBox="0 0 300 68" width="100%" height="100"><path stroke="currentColor" stroke-dasharray="4 3" fill="none" d="M4 4 L'+(4+292*b.horizon/Math.max(b.days,b.horizon))+' 64"/><path stroke="#5487db" stroke-width="2" fill="none" d="M4 4 L'+(4+292*b.days/Math.max(b.days,b.horizon))+' 64"/></svg>虚线为考试目标，实线为预测':'');
+    (b.days&&b.horizon>0?'<svg role="img" aria-label="虚线为考试目标，实线为预测" viewBox="0 0 300 68" width="100%" height="100"><path stroke="currentColor" stroke-dasharray="4 3" fill="none" d="M4 4 L'+(4+292*b.horizon/Math.max(b.days,b.horizon))+' 64"/><path stroke="var(--java-ink)" stroke-width="2" fill="none" d="M4 4 L'+(4+292*b.days/Math.max(b.days,b.horizon))+' 64"/></svg>虚线为考试目标，实线为预测':'');
   el.querySelector('.plan-day').before(box);
   box.firstChild.onclick=()=>{showTime=!showTime;renderPlan();};
   if(!showTime)return;

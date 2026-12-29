@@ -1,5 +1,5 @@
-import {fixture} from './tests/db.mjs'
-import {client,baseState} from './tests/v182-helpers.mjs'
+import {fixture} from '../db.mjs'
+import {client,baseState} from '../v182-helpers.mjs'
 const c=client(fixture()),state=t=>baseState({courses:Array.from({length:125},(_,i)=>({id:'c'+i,title:t+i,episodes:[]}))})
 await c.putStudy('sim',state('now'))
 const b={account:'sim',modules:['study'],mode:'merge',data:{study:{state:state('old')}},backupStatus:{study:{status:'complete'}}}

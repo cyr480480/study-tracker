@@ -253,3 +253,24 @@
   .settings-grid{grid-template-columns:minmax(0,1fr)}
   .storage-stats .kv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+
+@media(max-width:768px){
+  #modalBody:has(#reviewProgress){padding-bottom:0}
+  #modalBody:has(#reviewProgress) .ms-detail{touch-action:pan-y;display:flex;flex-direction:column}
+  #modalBody:has(#reviewProgress) #msReviewPanel{display:contents}
+  #modalBody:has(#reviewProgress) .ms-review-body{display:contents}
+  #modalBody:has(#reviewProgress) .ms-rating{order:4;position:sticky;bottom:0;background:var(--card);padding:6px 0;z-index:3}
+  #modalBody:has(#reviewProgress) .ms-rating-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  #modalBody:has(#reviewProgress) .ms-rate-btn{padding:6px 2px;min-width:0;overflow-wrap:anywhere;min-height:48px}
+  #modalBody:has(#reviewProgress) .ms-rating>.hint{display:none}
+}
+
+@media(min-width:820px){
+  .modal-box:has(.md-split){width:min(960px,100%)}
+  .md-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .md-split>*{grid-column:1/-1}
+  .md-split>textarea{grid-column:1}
+  .md-split>.editor-preview{grid-column:2;max-height:420px;overflow:auto}
+}
+
+@media(min-width:821px){#quickFab{display:none}}
